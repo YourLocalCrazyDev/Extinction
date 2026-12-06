@@ -1,0 +1,203 @@
+using Extinction.Characters;
+using TMPro;
+using UnityEngine;
+
+namespace Extinction.Lobby
+{
+    /// <summary>
+    /// The lobby computer. The keyboard types into it: a room code (up to 8 characters), your name,
+    /// and your shell colour. JOIN / CREATE / LEAVE only show a message for now; the code is kept in
+    /// <see cref="RequestedRoom"/> for the multiplayer step.
+    /// </summary>
+    public class ComputerTerminal : MonoBehaviour
+    {
+        enum Field { Room, Name }
+
+        public TextMeshPro screen;
+        public AudioSource clickSource;
+        [Tooltip("The local player's turtle (found automatically if empty). COLOUR cycles its shell.")]
+        public TurtleAvatar localTurtle;
+        public int maxCodeLength = 8;
+        public int maxNameLength = 10;
+
+        public string RoomCode { get; private set; } = "";
+        public string PlayerName { get; private set; } = "";
+        /// <summary>The room the player asked to join or create (null when none). Networking will read this.</summary>
+        public string RequestedRoom { get; private set; }
+        public bool RequestedCreate { get; private set; }
+
+        Field _field = Field.Room;
+        string _status = "poke the keys!";
+        bool _cursorOn = true;
+        float _cursorTimer;
+        AudioClip _blip;
+
+        const string NameKey = "Extinction.PlayerName";
+        const string ColourKey = "Extinction.ShellColour";
+
+        void Awake()
+        {
+            PlayerName = PlayerPrefs.GetString(NameKey, "TURTLE" + Random.Range(10, 99));
+            _blip = MakeBlip();
+        }
+
+        void Start()
+        {
+            if (localTurtle == null)
+                foreach (var t in FindObjectsByType<TurtleAvatar>(FindObjectsSortMode.None))
+                    if (t.isLocal) { localTurtle = t; break; }
+            if (localTurtle != null && PlayerPrefs.HasKey(ColourKey))
+                localTurtle.SetShellVariant(PlayerPrefs.GetInt(ColourKey));
+            Refresh();
+        }
+
+        void Update()
+        {
+            _cursorTimer += Time.deltaTime;
+            if (_cursorTimer > 0.45f)
+            {
+                _cursorTimer = 0f;
+                _cursorOn = !_cursorOn;
+                Refresh();
+            }
+        }
+
+        public void Press(PokeKey key)
+        {
+            float pitch = 1f;
+            switch (key.kind)
+            {
+                case KeyKind.Character:
+                    Type(key.character);
+                    break;
+                case KeyKind.Delete:
+                    if (_field == Field.Room && RoomCode.Length > 0) RoomCode = RoomCode.Substring(0, RoomCode.Length - 1);
+                    if (_field == Field.Name && PlayerName.Length > 0) PlayerName = PlayerName.Substring(0, PlayerName.Length - 1);
+                    pitch = 0.8f;
+                    break;
+                case KeyKind.Enter:
+                    if (_field == Field.Name) FinishName();
+                    else Join(false);
+                    pitch = 1.25f;
+                    break;
+                case KeyKind.Join:
+                    if (_field == Field.Name) FinishName();
+                    Join(false);
+                    pitch = 1.25f;
+                    break;
+                case KeyKind.Create:
+                    if (_field == Field.Name) FinishName();
+                    Join(true);
+                    pitch = 1.25f;
+                    break;
+                case KeyKind.Leave:
+                    _status = RequestedRoom != null ? "left room " + RequestedRoom : "you're not in a room";
+                    RequestedRoom = null;
+                    pitch = 0.7f;
+                    break;
+                case KeyKind.Name:
+                    if (_field == Field.Name) FinishName();
+                    else { _field = Field.Name; _status = "type your name, ENTER to save"; }
+                    break;
+                case KeyKind.Colour:
+                    if (localTurtle != null)
+                    {
+                        localTurtle.SetShellVariant(localTurtle.shellVariant + 1);
+                        PlayerPrefs.SetInt(ColourKey, localTurtle.shellVariant);
+                        _status = "shell: " + localTurtle.ShellName.ToLowerInvariant();
+                    }
+                    break;
+            }
+
+            if (clickSource != null && _blip != null)
+            {
+                clickSource.pitch = pitch * Random.Range(0.94f, 1.06f);
+                clickSource.PlayOneShot(_blip);
+            }
+            _cursorOn = true;
+            _cursorTimer = 0f;
+            Refresh();
+        }
+
+        void Type(char c)
+        {
+            if (_field == Field.Room)
+            {
+                if (RoomCode.Length < maxCodeLength) RoomCode += c;
+                else _status = "codes are " + maxCodeLength + " characters max";
+            }
+            else if (PlayerName.Length < maxNameLength)
+            {
+                PlayerName += c;
+            }
+        }
+
+        void FinishName()
+        {
+            if (PlayerName.Length == 0) PlayerName = "TURTLE";
+            PlayerPrefs.SetString(NameKey, PlayerName);
+            _field = Field.Room;
+            _status = "hi " + PlayerName + "!";
+        }
+
+        void Join(bool create)
+        {
+            if (create && RoomCode.Length == 0)
+            {
+                const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                for (int i = 0; i < 4; i++) RoomCode += chars[Random.Range(0, chars.Length)];
+            }
+            if (RoomCode.Length == 0)
+            {
+                _status = "type a room code first";
+                return;
+            }
+            RequestedRoom = RoomCode;
+            RequestedCreate = create;
+            _status = "multiplayer coming soon: code " + RoomCode;
+            Debug.Log($"[Extinction] {(create ? "Create" : "Join")} room requested: {RoomCode} as {PlayerName}");
+        }
+
+
+        /// <summary>Fills the screen with its idle text (used by the editor so the screen isn't blank before Play).</summary>
+        public void ShowPreview()
+        {
+            if (string.IsNullOrEmpty(PlayerName)) PlayerName = "TURTLE";
+            Refresh();
+        }
+        void Refresh()
+        {
+            if (screen == null)
+                return;
+            string cursor = _cursorOn ? "_" : " ";
+            string room = RoomCode + (_field == Field.Room ? cursor : "");
+            string name = PlayerName + (_field == Field.Name ? cursor : "");
+            string shell = localTurtle != null ? localTurtle.ShellName.ToUpperInvariant() : "-";
+            string roomMark = _field == Field.Room ? ">" : " ";
+            string nameMark = _field == Field.Name ? ">" : " ";
+            screen.text =
+                "<size=130%><b>EXTINCTION</b></size>\n" +
+                $"<mspace=0.62em>{roomMark}ROOM  {room}\n" +
+                $"{nameMark}NAME  {name}\n" +
+                $" SHELL {shell}</mspace>\n" +
+                $"<size=70%>{_status}</size>";
+        }
+
+        static AudioClip MakeBlip()
+        {
+            const int rate = 44100;
+            int n = rate / 20;
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float env = Mathf.Exp(-t * 90f);
+                float tone = Mathf.Sin(2f * Mathf.PI * 1250f * t) + 0.35f * Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 625f * t));
+                data[i] = tone * env * 0.35f;
+            }
+            var clip = AudioClip.Create("KeyBlip", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+    }
+}
