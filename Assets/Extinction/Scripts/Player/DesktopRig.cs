@@ -46,7 +46,22 @@ namespace Extinction.Player
         public float mouseSensitivity = 0.1f;
         public float pokeReach = 3f;
 
+        [Header("Game")]
+        [Tooltip("Scales walk/run speed (e.g. slower while carrying an egg).")]
+        public float speedMultiplier = 1f;
+        [Tooltip("Bird: hold Space in the air to glide.")]
+        public bool canGlide;
+        public float glideFallSpeed = 1.4f;
+        public float ghostSpeed = 5f;
+
         public bool IsActive { get; private set; }
+        public bool IsGhost { get; private set; }
+
+        /// <summary>Called on a left click with the look ray, before the normal poke. Return true to consume it.</summary>
+        public event Func<Ray, bool> Clicked;
+
+        /// <summary>True once PC test mode has switched itself on in this game client.</summary>
+        public static bool PcModeActive { get; private set; }
 
         Rigidbody _rb;
         float _yaw, _pitch;
@@ -130,6 +145,8 @@ namespace Extinction.Player
 
             _rb.useGravity = true;
             _rb.linearVelocity = Vector3.zero;
+            PcModeActive = true;
+            Economy.Seaweed.Infinite = true; // PC mode: infinite seaweed, everything unlocked
             LockCursor(true);
             Debug.Log("[Extinction] PC test mode: WASD move, Shift run, Space jump, mouse look, click to poke, Esc frees the mouse.");
         }
@@ -176,7 +193,40 @@ namespace Extinction.Player
             if (kb != null && kb.spaceKey.wasPressedThisFrame)
                 _jumpQueued = true;
 
+            // Role for the next round: B = bird, T = turtle, R = random.
+            if (kb != null)
+            {
+                if (kb.bKey.wasPressedThisFrame) Game.GameSession.ForcedRole = Game.Role.Bird;
+                if (kb.tKey.wasPressedThisFrame) Game.GameSession.ForcedRole = Game.Role.Turtle;
+                if (kb.rKey.wasPressedThisFrame) Game.GameSession.ForcedRole = null;
+                if (kb.backspaceKey.wasPressedThisFrame &&
+                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Game.GameSession.LobbyScene)
+                    Game.GameSession.ReturnToLobby();
+            }
+
             AnimateHands();
+        }
+
+        /// <summary>Re-applies the eye height (after switching between turtle and bird).</summary>
+        public void ApplyEyeHeight()
+        {
+            if (IsActive && cameraTransform != null)
+                cameraTransform.localPosition = new Vector3(0f, eyeHeight, 0f);
+        }
+
+        public void SetYaw(float yaw)
+        {
+            _yaw = yaw;
+            _pitch = 0f;
+        }
+
+        /// <summary>Spectator ghost: no gravity, no collisions, fly with WASD, Space up, Ctrl down.</summary>
+        public void SetGhost(bool ghost)
+        {
+            IsGhost = ghost;
+            if (walkBody != null) walkBody.enabled = !ghost && IsActive;
+            _rb.useGravity = !ghost;
+            _rb.linearVelocity = Vector3.zero;
         }
 
         void FixedUpdate()
@@ -194,9 +244,20 @@ namespace Extinction.Player
                 run = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             }
 
+            if (IsGhost)
+            {
+                Vector3 fly = cameraTransform.rotation * new Vector3(input.x, 0f, input.y);
+                if (kb != null && kb.spaceKey.isPressed) fly += Vector3.up;
+                if (kb != null && (kb.leftCtrlKey.isPressed || kb.cKey.isPressed)) fly += Vector3.down;
+                if (fly.sqrMagnitude > 1f) fly.Normalize();
+                _rb.linearVelocity = fly * ghostSpeed * (run ? 2f : 1f);
+                _jumpQueued = false;
+                return;
+            }
+
             Quaternion yaw = Quaternion.Euler(0f, _yaw, 0f);
-            Vector3 wish = yaw * new Vector3(input.x, 0f, input.y);
-            if (wish.sqrMagnitude > 1f) wish.Normalize();
+            Vector3 wish = yaw * new Vector3(input.x, 0f, input.y) * Mathf.Max(0.1f, speedMultiplier);
+            if (wish.sqrMagnitude > speedMultiplier * speedMultiplier) wish = wish.normalized * speedMultiplier;
 
             float r = walkBody != null ? walkBody.radius : 0.3f;
             Vector3 origin = transform.position + Vector3.up * (r + 0.05f);
@@ -211,6 +272,9 @@ namespace Extinction.Player
             if (_jumpQueued && _grounded)
                 v.y = jumpSpeed;
             _jumpQueued = false;
+            // Bird glide: hold Space while falling.
+            if (canGlide && !_grounded && kb != null && kb.spaceKey.isPressed && v.y < -glideFallSpeed)
+                v.y = -glideFallSpeed;
             _rb.linearVelocity = v;
         }
 
@@ -218,6 +282,9 @@ namespace Extinction.Player
         {
             _poke = 1f;
             var ray = new Ray(cameraTransform.position, cameraTransform.forward);
+            if (Clicked != null)
+                foreach (Func<Ray, bool> handler in Clicked.GetInvocationList())
+                    if (handler(ray)) return;
             var hits = Physics.RaycastAll(ray, pokeReach, ~(1 << gameObject.layer), QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (var hit in hits)
@@ -261,6 +328,9 @@ namespace Extinction.Player
             GUI.color = new Color(1f, 1f, 1f, 0.85f);
             GUI.Label(new Rect(12f, 10f, 700f, 22f),
                 "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · Esc free mouse");
+            GUI.Label(new Rect(12f, 30f, 900f, 22f),
+                $"Next role: {Game.GameSession.ForcedRoleLabel}  (B bird · T turtle · R random)   Seaweed: {Economy.Seaweed.Label}" +
+                (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Game.GameSession.LobbyScene ? "   Backspace: back to lobby" : ""));
             GUI.color = old;
         }
 
