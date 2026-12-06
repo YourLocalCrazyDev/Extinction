@@ -21,9 +21,9 @@ namespace Extinction.EditorTools
         public const string PrefabPath = Folder + "/TurtleAvatar.prefab";
 
         // Layout (metres, root = feet). The head pivot is between the eyes (where the headset is).
-        public static readonly Vector3 BodyPos = new Vector3(0f, 0.47f, 0f);
-        public static readonly Vector3 HeadPos = new Vector3(0f, 0.85f, 0.05f);
-        static readonly Vector3 LeftFlipperPos = new Vector3(-0.54f, 0.57f, 0.03f);
+        public static readonly Vector3 BodyPos = new Vector3(0f, 0.27f, 0f);
+        public static readonly Vector3 HeadPos = new Vector3(0f, 0.65f, 0.05f);
+        static readonly Vector3 LeftFlipperPos = new Vector3(-0.54f, 0.37f, 0.03f);
 
         // Head shape (ellipsoid radii), used to put the eyes and smile right on its surface.
         static readonly Vector3 SkullRadii = new Vector3(0.185f, 0.17f, 0.175f);
@@ -56,20 +56,10 @@ namespace Extinction.EditorTools
             hidden.Add(shell);
             // Inside of the shell (seen past the body's edges from the front): shell coloured, so it reads as the shell rim.
             var shellInside = Part("ShellUnderside", body, Cached("ShellUnder", () => MeshKit.Disc(0.2f, 32, new Color(0.8f, 0.8f, 0.8f), new Color(0.8f, 0.8f, 0.8f))),
-                StyleKit.TurtleShells[0], new Vector3(0f, -0.03f, -0.035f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1f, 1f, 1.3f));
+                StyleKit.TurtleShells[0], new Vector3(0f, -0.03f, -0.035f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1.2f, 1f, 1.4f));
             hidden.Add(shellInside);
             hidden.Add(Part("BellyPlate", body, Blob("Belly", new Vector3(0.31f, 0.37f, 0.14f), 3), StyleKit.TurtleBelly,
                 new Vector3(0f, -0.03f, 0.105f)));
-            foreach (int side in new[] { -1, 1 })
-            {
-                string s = side < 0 ? "L" : "R";
-                // Proper little legs: a thick rounded leg down to a round foot, about a quarter of the height.
-                var legPath = new List<Vector3> { new Vector3(0.11f * side, -0.12f, 0f), new Vector3(0.115f * side, -0.28f, 0.005f), new Vector3(0.12f * side, -0.42f, 0.01f) };
-                hidden.Add(Part("Leg_" + s, body, Cached("Leg_" + s, () => MeshKit.Tube(legPath, new List<float> { 0.075f, 0.068f, 0.064f }, 14,
-                    (i, k) => Color.white)), skin, Vector3.zero));
-                hidden.Add(Part("Foot_" + s, body, Blob("Foot", new Vector3(0.14f, 0.08f, 0.18f), 3), skin,
-                    new Vector3(0.125f * side, -0.43f, 0.035f), Quaternion.Euler(0f, 8f * side, 0f)));
-            }
             hidden.Add(Part("Tail", body, Blob("Tail", new Vector3(0.06f, 0.06f, 0.1f)), skin, new Vector3(0f, -0.21f, -0.16f),
                 Quaternion.LookRotation(new Vector3(0f, -0.6f, -1f))));
             var neckBase = Group("NeckBase", body, new Vector3(0f, 0.19f, 0.03f));
@@ -176,7 +166,7 @@ namespace Extinction.EditorTools
         /// </summary>
         static Mesh ShellMesh() => Cached("Shell", () =>
         {
-            const float rx = 0.212f, ry = 0.27f, rz = 0.23f; // no wider than the body, so nothing shows past it from the front
+            const float rx = 0.25f, ry = 0.29f, rz = 0.24f; // a bit wider and taller than the body, so its rim shows around the body from the front
             const int rows = 64, cols = 40, plates = 5;
             var v = new List<Vector3>();
             var c = new List<Color>();
@@ -199,7 +189,7 @@ namespace Extinction.EditorTools
                 col.a = 1f;
                 for (int j = 0; j <= cols; j++)
                 {
-                    float a = j / (float)cols * Mathf.PI; // round the back, side to side
+                    float a = Mathf.Lerp(-0.14f, 1.14f, j / (float)cols) * Mathf.PI; // round the back and curling forward past the sides
                     float rim = 1f + 0.06f * Mathf.Pow(Mathf.Abs(Mathf.Cos(a)), 6f); // rolled edge where it meets the body
                     var p = new Vector3(Mathf.Cos(a) * rx * ring * rim * puff, y, -Mathf.Sin(a) * rz * ring * puff);
                     v.Add(p);
@@ -215,6 +205,17 @@ namespace Extinction.EditorTools
                 int a = i * row + j, b = a + 1, d = a + row, e = d + 1;
                 t.AddRange(new[] { a, b, d, b, e, d });
             }
+            // Inner layer facing inwards, so the shell is solid when seen from the front past the body.
+            int outer = v.Count;
+            for (int k = 0; k < outer; k++)
+            {
+                v.Add(v[k] * 0.97f);
+                nrm.Add(-nrm[k]);
+                c.Add(c[k] * 0.8f);
+                uv.Add(uv[k]);
+            }
+            int tc = t.Count;
+            for (int k = 0; k < tc; k += 3) t.AddRange(new[] { t[k] + outer, t[k + 2] + outer, t[k + 1] + outer });
             return MeshKit.Finish(v, t, c, uv, nrm);
         });
 
