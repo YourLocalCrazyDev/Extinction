@@ -301,12 +301,13 @@ namespace Extinction.EditorTools
             TurtleSkin = Toon("TurtleSkin", _skinTex, Color.white, rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f), mapping: Mapping.Object, density: 5f);
             // Same green as the average of the scaly skin texture, so stretchy limbs match the head and body.
             TurtleSkinPlain = Toon("TurtleSkinPlain", null, Hex("#72b56a"), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
-            TurtleBelly = Toon("TurtleBelly", null, new Color(0.96f, 0.97f, 0.8f), rim: 0.2f); // pale cream (reads warm in the sun)
+            // Pale cream-yellow, nudged cool with a little glow so the warm sun does not turn it peach.
+            TurtleBelly = Toon("TurtleBelly", null, new Color(0.9f, 0.95f, 0.72f), rim: 0.15f, emission: new Color(0.1f, 0.1f, 0.06f), shade: new Color(0.75f, 0.8f, 0.7f));
             TurtleShellUnder = Toon("TurtleShellUnder", null, new Color(0.30f, 0.27f, 0.20f), rim: 0f);
             // Slightly cool white with a touch of glow, so the warm sun and sand bounce do not turn it peach.
             TurtleEye = Toon("TurtleEyeWhite", null, new Color(0.9f, 0.95f, 1f), rim: 0f, gloss: 0.4f,
                 emission: new Color(0.16f, 0.17f, 0.19f), shade: new Color(0.8f, 0.85f, 1f));
-            TurtlePupil = Toon("TurtlePupil", null, new Color(0.07f, 0.06f, 0.06f), gloss: 0.8f, rim: 0f);
+            TurtlePupil = Toon("TurtlePupil", null, new Color(0.07f, 0.06f, 0.06f), gloss: 0f, rim: 0f); // plain dot, no shine
             TurtleMouth = Toon("TurtleMouth", null, new Color(0.25f, 0.10f, 0.10f), rim: 0f);
             TurtleTongue = Toon("TurtleTongue", null, new Color(0.95f, 0.50f, 0.52f), gloss: 0.4f, rim: 0.1f);
             EggShell = Toon("EggShell", _eggTex, Color.white, rim: 0.25f, gloss: 0.15f, density: 0.5f);

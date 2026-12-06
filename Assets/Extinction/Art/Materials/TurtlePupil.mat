@@ -31,7 +31,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BandSoftness: 0.05
-    - _Gloss: 0.8
+    - _Gloss: 0
     - _MidThreshold: 0.35
     - _RimPower: 3
     - _RimStrength: 0

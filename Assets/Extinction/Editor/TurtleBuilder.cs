@@ -27,8 +27,6 @@ namespace Extinction.EditorTools
 
         // Head shape (ellipsoid radii), used to put the eyes and smile right on its surface.
         static readonly Vector3 SkullRadii = new Vector3(0.185f, 0.17f, 0.175f);
-        static readonly Vector3 MuzzleCentre = new Vector3(0f, -0.055f, 0.09f);
-        static readonly Vector3 MuzzleRadii = new Vector3(0.12f, 0.08f, 0.075f);
 
         static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
 
@@ -54,11 +52,11 @@ namespace Extinction.EditorTools
             // ---- body: torso, banded oval shell on the back, round belly plate in front, two legs, tail
             var body = Group("Body", root.transform, BodyPos);
             hidden.Add(Part("Torso", body, Blob("Torso", new Vector3(0.42f, 0.48f, 0.34f), 3), skin, Vector3.zero));
-            var shell = Part("Shell", body, ShellMesh(), StyleKit.TurtleShells[0], new Vector3(0f, 0.03f, -0.04f));
+            var shell = Part("Shell", body, ShellMesh(), StyleKit.TurtleShells[0], new Vector3(0f, -0.03f, -0.04f));
             hidden.Add(shell);
             // Inside of the shell (seen past the body's edges from the front): shell coloured, so it reads as the shell rim.
-            var shellInside = Part("ShellUnderside", body, Cached("ShellUnder", () => MeshKit.Disc(0.25f, 32, new Color(0.8f, 0.8f, 0.8f), new Color(0.8f, 0.8f, 0.8f))),
-                StyleKit.TurtleShells[0], new Vector3(0f, 0.03f, -0.035f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1f, 1f, 1.24f));
+            var shellInside = Part("ShellUnderside", body, Cached("ShellUnder", () => MeshKit.Disc(0.2f, 32, new Color(0.8f, 0.8f, 0.8f), new Color(0.8f, 0.8f, 0.8f))),
+                StyleKit.TurtleShells[0], new Vector3(0f, -0.03f, -0.035f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1f, 1f, 1.3f));
             hidden.Add(shellInside);
             hidden.Add(Part("BellyPlate", body, Blob("Belly", new Vector3(0.31f, 0.37f, 0.14f), 3), StyleKit.TurtleBelly,
                 new Vector3(0f, -0.03f, 0.105f)));
@@ -78,10 +76,9 @@ namespace Extinction.EditorTools
             var leftShoulder = Group("LeftShoulder", body, new Vector3(-0.17f, 0.1f, 0.03f));
             var rightShoulder = Group("RightShoulder", body, new Vector3(0.17f, 0.1f, 0.03f));
 
-            // ---- head: big and round, a soft muzzle, dot eyes on the sides, a small closed smile
+            // ---- head: a clean round ball, dot eyes on the sides, a small closed smile
             var head = Group("Head", root.transform, HeadPos);
             hidden.Add(Part("Skull", head, Blob("Skull", SkullRadii * 2f, 3), skin, Vector3.zero));
-            hidden.Add(Part("Muzzle", head, Blob("Muzzle", MuzzleRadii * 2f, 3), skin, MuzzleCentre));
             foreach (int side in new[] { -1, 1 })
                 AddEye(head, hidden, side < 0 ? "L" : "R", new Vector3(side, 0.12f, 0.62f));
             hidden.Add(Part("Smile", head, Cached("Smile", SmileMesh), StyleKit.TurtleMouth, Vector3.zero));
@@ -142,7 +139,7 @@ namespace Extinction.EditorTools
             return new Vector3(q.x / (r.x * r.x), q.y / (r.y * r.y), q.z / (r.z * r.z)).normalized;
         }
 
-        /// <summary>A simple round black dot eye with one small highlight, sitting on the side of the head.</summary>
+        /// <summary>A simple plain black dot eye (no shine), sitting on the side of the head.</summary>
         static void AddEye(Transform head, List<Renderer> hidden, string s, Vector3 dir)
         {
             Vector3 p = OnEllipsoid(Vector3.zero, SkullRadii, dir);
@@ -150,11 +147,9 @@ namespace Extinction.EditorTools
             var eye = Group("Eye_" + s, head, p - n * 0.006f);
             eye.localRotation = Quaternion.LookRotation(n, Vector3.up);
             hidden.Add(Part("Pupil", eye, Blob("Pupil", new Vector3(0.062f, 0.072f, 0.026f), 2), StyleKit.TurtlePupil, Vector3.zero));
-            hidden.Add(Part("Highlight", eye, Blob("EyeGlint", new Vector3(0.02f, 0.02f, 0.01f), 1), StyleKit.TurtleEye,
-                new Vector3(dir.x < 0 ? 0.012f : -0.012f, 0.016f, 0.012f)));
         }
 
-        /// <summary>A small gentle closed smile: a thin curved line lying on the front of the muzzle.</summary>
+        /// <summary>A small gentle closed smile: a thin curved line lying on the front of the head.</summary>
         static Mesh SmileMesh()
         {
             var path = new List<Vector3>();
@@ -164,11 +159,9 @@ namespace Extinction.EditorTools
                 float f = i / (float)n;
                 float x = Mathf.Lerp(-0.05f, 0.05f, f);
                 float y = -0.07f - 0.016f * Mathf.Sin(f * Mathf.PI);
-                // Find the front surface (skull or muzzle, whichever sticks out further) at (x, y).
+                // Sit on the front of the head at (x, y).
                 float zSkull = SkullRadii.z * Mathf.Sqrt(Mathf.Max(0f, 1f - Sq(x / SkullRadii.x) - Sq(y / SkullRadii.y)));
-                float dy = y - MuzzleCentre.y;
-                float zMuzzle = MuzzleCentre.z + MuzzleRadii.z * Mathf.Sqrt(Mathf.Max(0f, 1f - Sq(x / MuzzleRadii.x) - Sq(dy / MuzzleRadii.y)));
-                path.Add(new Vector3(x, y, Mathf.Max(zSkull, zMuzzle) - 0.001f));
+                path.Add(new Vector3(x, y, zSkull - 0.001f));
             }
             var radii = new List<float>();
             for (int i = 0; i <= n; i++) radii.Add(Mathf.Lerp(0.0075f, 0.0055f, Mathf.Abs(i / (float)n - 0.5f) * 2f));
@@ -183,7 +176,7 @@ namespace Extinction.EditorTools
         /// </summary>
         static Mesh ShellMesh() => Cached("Shell", () =>
         {
-            const float rx = 0.255f, ry = 0.31f, rz = 0.2f;
+            const float rx = 0.212f, ry = 0.27f, rz = 0.23f; // no wider than the body, so nothing shows past it from the front
             const int rows = 64, cols = 40, plates = 5;
             var v = new List<Vector3>();
             var c = new List<Color>();
@@ -206,7 +199,7 @@ namespace Extinction.EditorTools
                 col.a = 1f;
                 for (int j = 0; j <= cols; j++)
                 {
-                    float a = Mathf.Lerp(-0.35f, Mathf.PI + 0.35f, j / (float)cols); // wraps a little round the sides, past the body
+                    float a = j / (float)cols * Mathf.PI; // round the back, side to side
                     float rim = 1f + 0.06f * Mathf.Pow(Mathf.Abs(Mathf.Cos(a)), 6f); // rolled edge where it meets the body
                     var p = new Vector3(Mathf.Cos(a) * rx * ring * rim * puff, y, -Mathf.Sin(a) * rz * ring * puff);
                     v.Add(p);
