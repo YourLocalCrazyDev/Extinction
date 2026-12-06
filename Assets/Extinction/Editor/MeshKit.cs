@@ -28,7 +28,7 @@ namespace Extinction.EditorTools
             return mesh;
         }
 
-        static Mesh Finish(List<Vector3> v, List<int> t, List<Color> c, List<Vector2> uv, List<Vector3> orient = null, bool keepNormals = false)
+        public static Mesh Finish(List<Vector3> v, List<int> t, List<Color> c, List<Vector2> uv, List<Vector3> orient = null, bool keepNormals = false)
         {
             var m = new Mesh { indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             m.SetVertices(v);

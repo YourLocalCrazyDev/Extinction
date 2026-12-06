@@ -27,18 +27,19 @@ namespace Extinction.EditorTools
         public static readonly Color SunColor = new Color(1f, 0.84f, 0.64f);
 
         public static Material Sand, WetSand, Rock, Wood, Driftwood, Bark, Leaf, Grass, Water, Rope,
-            SignPaint, CrtCase, CrtScreen, Keycap, MushroomCap, MushroomStem, LanternGlow, Firefly, Pebble,
+            SignPaint, CrtCase, CrtScreen, Keycap, KeyAction, KeyDanger, KeyMode, Metal, AntennaBall, RedLight, Backdrop, MushroomCap, MushroomStem, LanternGlow, Firefly, Pebble,
             Sky;
 
-        public static Material TurtleSkin, TurtleBelly, TurtleEye, TurtleEyeShine, TurtleCheek, TurtleMouth;
+        public static Material TurtleSkin, TurtleSkinPlain, TurtleBelly, TurtleShellUnder, TurtleEye, TurtlePupil, TurtleMouth, TurtleTongue,
+            EggShell, NestWall, Root;
         public static Material[] TurtleShells;
 
         public static readonly (string name, Color color)[] ShellPalette =
         {
-            ("Peach", new Color(1.00f, 0.74f, 0.56f)),
-            ("Bubblegum", new Color(1.00f, 0.66f, 0.80f)),
-            ("Lavender", new Color(0.76f, 0.70f, 1.00f)),
-            ("Sky", new Color(0.60f, 0.84f, 1.00f)),
+            ("Sand", new Color(0.86f, 0.72f, 0.50f)),
+            ("Moss", new Color(0.55f, 0.66f, 0.40f)),
+            ("Coral", new Color(0.90f, 0.55f, 0.45f)),
+            ("Sky", new Color(0.52f, 0.70f, 0.82f)),
         };
 
         static Shader _toon;
@@ -61,7 +62,7 @@ namespace Extinction.EditorTools
         // ------------------------------------------------------------------ textures
 
         static Texture2D _sandTex, _rockTex, _woodTex, _driftTex, _barkTex, _leafTex, _grassTex, _waterTex,
-            _ropeTex, _skinTex, _signTex, _capTex;
+            _ropeTex, _skinTex, _signTex, _capTex, _eggTex, _wallTex;
         static Texture2D[] _shellTex;
 
         static void BuildTextures()
@@ -78,6 +79,8 @@ namespace Extinction.EditorTools
             _skinTex = Paint("TurtleSkin", 20, SkinPixel);
             _signTex = Paint("SignBoard", 21, SignPixel);
             _capTex = Paint("MushroomCap", 22, CapPixel);
+            _eggTex = Paint("EggShell", 23, EggPixel);
+            _wallTex = Paint("PackedSand", 24, WallPixel);
 
             _shellTex = new Texture2D[ShellPalette.Length];
             for (int i = 0; i < ShellPalette.Length; i++)
@@ -202,8 +205,33 @@ namespace Extinction.EditorTools
 
         static Color SkinPixel(int x, int y, Random r)
         {
-            Color c = Color.Lerp(Hex("#8fdca0"), Hex("#a5e8b0"), Noise(x, y, 0.2f, 4f));
-            if (r.NextDouble() < 0.06) c = Hex("#78c58c");
+            // Muted, natural olive greens with a few scaly spots.
+            Color c = Color.Lerp(Hex("#7f9a5c"), Hex("#93ad6b"), Noise(x, y, 0.2f, 4f));
+            if ((x * 3 + y * 5) % 13 == 0) c = Hex("#6c8650");
+            else if (r.NextDouble() < 0.06) c = Hex("#a7bd7e");
+            return c;
+        }
+
+        static Color EggPixel(int x, int y, Random r)
+        {
+            // Cream shell with soft speckles.
+            Color c = Color.Lerp(Hex("#f3ead6"), Hex("#fbf5e8"), Noise(x, y, 0.15f, 6f));
+            double s = r.NextDouble();
+            if (s < 0.035) c = Hex("#c9b08c");
+            else if (s < 0.06) c = Hex("#dfcfb2");
+            return c;
+        }
+
+        static Color WallPixel(int x, int y, Random r)
+        {
+            // Packed sand: soft blotches, a few faint layer lines and grit (the big strata come from vertex colours).
+            Color[] pal = { Hex("#d6b48a"), Hex("#dcbc93"), Hex("#e3c59d"), Hex("#cfab80") };
+            Color c = Pick(pal, Noise(x, y, 0.16f, 2f) * 0.85f + (float)r.NextDouble() * 0.15f);
+            float layer = y + Noise(x, y, 0.12f, 6f) * 3f;
+            if (Mathf.Repeat(layer, 11f) < 1f) c = Color.Lerp(c, Hex("#b48b62"), 0.45f);
+            double s = r.NextDouble();
+            if (s < 0.05) c = Hex("#f0dcb8");
+            else if (s < 0.085) c = Hex("#a98261");
             return c;
         }
 
@@ -260,42 +288,61 @@ namespace Extinction.EditorTools
 
         static void BuildMaterials()
         {
-            Sand = Toon("Sand", _sandTex, Color.white, vertexColor: true, rim: 0.12f, uvScale: 0.5f);
-            WetSand = Toon("WetSand", _sandTex, new Color(0.78f, 0.70f, 0.62f), vertexColor: true, gloss: 0.25f, uvScale: 0.5f);
-            Rock = Toon("Rock", _rockTex, Color.white, vertexColor: true, rim: 0.22f, uvScale: 0.5f);
-            Wood = Toon("Wood", _woodTex, Color.white, rim: 0.15f);
-            Driftwood = Toon("Driftwood", _driftTex, Color.white, vertexColor: true, rim: 0.2f);
-            Bark = Toon("PalmBark", _barkTex, Color.white, vertexColor: true, rim: 0.15f);
-            Leaf = Toon("Leaf", _leafTex, Color.white, vertexColor: true, rim: 0.35f, shade: new Color(0.35f, 0.55f, 0.75f));
-            Grass = Toon("Grass", _grassTex, Color.white, vertexColor: true, rim: 0.3f);
-            Water = Toon("Water", _waterTex, Color.white, gloss: 0.9f, rim: 0.45f, rimColor: new Color(0.85f, 0.97f, 1f), uvScale: 0.25f);
-            Rope = Toon("Rope", _ropeTex, Color.white);
-            SignPaint = Toon("SignBoard", _signTex, Color.white, rim: 0.15f);
+            // Every textured material projects its pixel texture at a fixed real-world density
+            // (density = texture tiles per metre; 32 px textures, so 0.5 = 16 px per metre).
+            // Static world props use World mapping; moving things (turtles) use Object mapping.
+            Sand = Toon("Sand", _sandTex, Color.white, vertexColor: true, rim: 0.12f, density: 0.5f);
+            WetSand = Toon("WetSand", _sandTex, new Color(0.78f, 0.70f, 0.62f), vertexColor: true, gloss: 0.25f, density: 0.5f);
+            Rock = Toon("Rock", _rockTex, Color.white, vertexColor: true, rim: 0.22f, density: 0.5f);
+            Wood = Toon("Wood", _woodTex, Color.white, rim: 0.15f, density: 1f);
+            Driftwood = Toon("Driftwood", _driftTex, Color.white, vertexColor: true, rim: 0.2f, density: 1f);
+            Bark = Toon("PalmBark", _barkTex, Color.white, vertexColor: true, rim: 0.15f, density: 1f);
+            Leaf = Toon("Leaf", _leafTex, Color.white, vertexColor: true, rim: 0.35f, shade: new Color(0.35f, 0.55f, 0.75f), density: 1.5f);
+            Grass = Toon("Grass", _grassTex, Color.white, vertexColor: true, rim: 0.3f, density: 2f);
+            Water = Toon("Water", _waterTex, Color.white, gloss: 0.9f, rim: 0.45f, rimColor: new Color(0.85f, 0.97f, 1f), density: 0.25f);
+            Rope = Toon("Rope", _ropeTex, Color.white, density: 4f);
+            SignPaint = Toon("SignBoard", _signTex, Color.white, rim: 0.15f, density: 1f);
             CrtCase = Toon("CrtCase", null, new Color(0.93f, 0.89f, 0.80f), rim: 0.25f, gloss: 0.3f);
             CrtScreen = Toon("CrtScreen", null, new Color(0.05f, 0.12f, 0.09f), gloss: 0.8f, emission: new Color(0.10f, 0.45f, 0.28f));
             Keycap = Toon("Keycap", null, new Color(0.80f, 0.75f, 0.66f), rim: 0.2f);
-            MushroomCap = Toon("MushroomCap", _capTex, new Color(0.55f, 0.85f, 1f), emission: new Color(0.25f, 0.75f, 1.1f));
+            KeyAction = Toon("KeyAction", null, new Color(0.55f, 0.85f, 0.55f), rim: 0.25f);
+            KeyDanger = Toon("KeyDanger", null, new Color(1f, 0.55f, 0.50f), rim: 0.25f);
+            KeyMode = Toon("KeyMode", null, new Color(0.60f, 0.78f, 1f), rim: 0.25f);
+            Metal = Toon("AntennaMetal", null, new Color(0.62f, 0.66f, 0.72f), rim: 0.35f, gloss: 0.5f, rimColor: new Color(1f, 0.95f, 0.85f));
+            AntennaBall = Toon("AntennaBall", null, new Color(1f, 0.9f, 0.6f), emission: new Color(1.6f, 1.1f, 0.4f), gloss: 0.6f);
+            RedLight = Toon("RedLight", null, new Color(1f, 0.2f, 0.15f), emission: new Color(3f, 0.25f, 0.15f));
+            MushroomCap = Toon("MushroomCap", _capTex, new Color(0.55f, 0.85f, 1f), emission: new Color(0.25f, 0.75f, 1.1f), mapping: Mapping.Object, density: 8f);
             MushroomStem = Toon("MushroomStem", null, new Color(0.95f, 0.92f, 0.85f), emission: new Color(0.12f, 0.22f, 0.28f));
             LanternGlow = Toon("LanternGlow", null, new Color(1f, 0.85f, 0.55f), emission: new Color(2.2f, 1.4f, 0.55f));
             Firefly = Toon("Firefly", null, new Color(1f, 0.95f, 0.6f), emission: new Color(2.5f, 2.1f, 0.7f));
             Pebble = Toon("Pebble", null, Color.white, vertexColor: true, rim: 0.3f, gloss: 0.35f);
+            Backdrop = Toon("Backdrop", null, new Color(0.93f, 0.90f, 0.86f), rim: 0f);
 
-            TurtleSkin = Toon("TurtleSkin", _skinTex, Color.white, rim: 0.4f, rimColor: new Color(1f, 0.95f, 0.85f));
-            TurtleBelly = Toon("TurtleBelly", null, new Color(1f, 0.95f, 0.72f), rim: 0.35f);
-            TurtleEye = Toon("TurtleEye", null, new Color(0.08f, 0.07f, 0.12f), gloss: 1f, rim: 0.3f, rimColor: new Color(0.6f, 0.7f, 1f));
-            TurtleEyeShine = Toon("TurtleEyeShine", null, Color.white, emission: new Color(0.9f, 0.9f, 0.9f));
-            TurtleCheek = Toon("TurtleCheek", null, new Color(1f, 0.55f, 0.62f), emission: new Color(0.15f, 0.04f, 0.06f));
-            TurtleMouth = Toon("TurtleMouth", null, new Color(0.30f, 0.12f, 0.16f));
+            TurtleSkin = Toon("TurtleSkin", _skinTex, Color.white, rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f), mapping: Mapping.Object, density: 5f);
+            TurtleSkinPlain = Toon("TurtleSkinPlain", null, new Color(0.62f, 0.68f, 0.36f), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
+            TurtleBelly = Toon("TurtleBelly", null, new Color(0.97f, 0.93f, 0.76f), rim: 0.25f);
+            TurtleShellUnder = Toon("TurtleShellUnder", null, new Color(0.30f, 0.27f, 0.20f), rim: 0f);
+            TurtleEye = Toon("TurtleEyeWhite", null, new Color(1f, 1f, 0.98f), rim: 0f, gloss: 0.4f);
+            TurtlePupil = Toon("TurtlePupil", null, new Color(0.07f, 0.06f, 0.06f), gloss: 0.8f, rim: 0f);
+            TurtleMouth = Toon("TurtleMouth", null, new Color(0.25f, 0.10f, 0.10f), rim: 0f);
+            TurtleTongue = Toon("TurtleTongue", null, new Color(0.95f, 0.50f, 0.52f), gloss: 0.4f, rim: 0.1f);
+            EggShell = Toon("EggShell", _eggTex, Color.white, rim: 0.25f, gloss: 0.15f, density: 0.5f);
+            NestWall = Toon("NestWall", _wallTex, Color.white, vertexColor: true, rim: 0.1f, density: 0.35f);
+            Root = Toon("Root", _barkTex, new Color(0.72f, 0.58f, 0.48f), vertexColor: true, rim: 0.15f, density: 1.5f);
 
             TurtleShells = new Material[ShellPalette.Length];
             for (int i = 0; i < ShellPalette.Length; i++)
-                TurtleShells[i] = Toon("TurtleShell_" + ShellPalette[i].name, _shellTex[i], Color.white, rim: 0.4f, gloss: 0.35f);
+                TurtleShells[i] = Toon("TurtleShell_" + ShellPalette[i].name, _shellTex[i], Color.white, rim: 0.4f, gloss: 0.35f,
+                    mapping: Mapping.Object, density: 2.2f);
 
             Sky = MakeSkyMaterial();
         }
 
+        public enum Mapping { MeshUV = 0, World = 1, Object = 2 }
+
         public static Material Toon(string name, Texture2D tex, Color color, bool vertexColor = false, float rim = 0.25f,
-            Color? rimColor = null, float gloss = 0f, Color? emission = null, Color? shade = null, float uvScale = 1f)
+            Color? rimColor = null, float gloss = 0f, Color? emission = null, Color? shade = null,
+            Mapping mapping = Mapping.World, float density = 1f)
         {
             string path = $"{MaterialFolder}/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -306,7 +353,12 @@ namespace Extinction.EditorTools
             }
             mat.shader = _toon;
             mat.SetTexture("_BaseMap", tex);
-            mat.SetTextureScale("_BaseMap", Vector2.one * uvScale);
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+            mat.SetFloat("_Tri", (float)mapping);
+            mat.SetFloat("_TriDensity", density);
+            foreach (var kw in new[] { "_TRI_MESHUV", "_TRI_WORLD", "_TRI_OBJECT" })
+                mat.DisableKeyword(kw);
+            mat.EnableKeyword(mapping == Mapping.World ? "_TRI_WORLD" : mapping == Mapping.Object ? "_TRI_OBJECT" : "_TRI_MESHUV");
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_UseVertexColor", vertexColor ? 1f : 0f);
             mat.SetFloat("_RimStrength", rim);

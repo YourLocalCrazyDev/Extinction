@@ -18,6 +18,9 @@ Shader "Extinction/Toon"
         _RimStrength ("Rim Strength", Range(0, 1)) = 0.3
         _Gloss ("Gloss (0 = matte)", Range(0, 1)) = 0
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
+        [KeywordEnum(MeshUV, World, Object)] _Tri ("Texture Mapping", Float) = 1
+        _TriDensity ("Texture Tiles Per Metre", Float) = 0.5
+        _TriSharpness ("Projection Blend Sharpness", Range(1, 32)) = 12
     }
 
     SubShader
@@ -43,6 +46,8 @@ Shader "Extinction/Toon"
             half _RimStrength;
             half _Gloss;
             half4 _EmissionColor;
+            float _TriDensity;
+            half _TriSharpness;
         CBUFFER_END
         ENDHLSL
 
@@ -60,6 +65,7 @@ Shader "Extinction/Toon"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _TRI_MESHUV _TRI_WORLD _TRI_OBJECT
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -84,6 +90,8 @@ Shader "Extinction/Toon"
                 float3 normalWS : TEXCOORD2;
                 half4 color : TEXCOORD3;
                 half fogFactor : TEXCOORD4;
+                float3 triPos : TEXCOORD5;
+                float3 triNormal : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -103,6 +111,13 @@ Shader "Extinction/Toon"
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.color = lerp(half4(1, 1, 1, 1), input.color, _UseVertexColor);
                 output.fogFactor = ComputeFogFactor(pos.positionCS.z);
+            #if defined(_TRI_OBJECT)
+                output.triPos = input.positionOS.xyz;
+                output.triNormal = input.normalOS;
+            #else
+                output.triPos = pos.positionWS;
+                output.triNormal = nrm.normalWS;
+            #endif
                 return output;
             }
 
@@ -114,6 +129,23 @@ Shader "Extinction/Toon"
                 return lerp(a, _ExtAmbientGround.rgb, down);
             }
 
+            // Triplanar projection at a fixed real-world density, so pixel textures are never stretched
+            // whatever the mesh's shape or scale. A sharp blend keeps the pixels crisp.
+            half3 SampleAlbedo(Varyings input)
+            {
+            #if defined(_TRI_WORLD) || defined(_TRI_OBJECT)
+                float3 p = input.triPos * _TriDensity;
+                float3 w = pow(abs(normalize(input.triNormal)), _TriSharpness);
+                w /= max(w.x + w.y + w.z, 1e-4);
+                half3 cx = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.zy).rgb;
+                half3 cy = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.xz).rgb;
+                half3 cz = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.xy).rgb;
+                return cx * w.x + cy * w.y + cz * w.z;
+            #else
+                return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
+            #endif
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -121,7 +153,7 @@ Shader "Extinction/Toon"
 
                 float3 n = normalize(input.normalWS);
                 float3 v = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb * input.color.rgb;
+                half3 albedo = SampleAlbedo(input) * _BaseColor.rgb * input.color.rgb;
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
