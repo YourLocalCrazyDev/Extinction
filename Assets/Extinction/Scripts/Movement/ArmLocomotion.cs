@@ -226,8 +226,8 @@ namespace Extinction.Movement
             transform.position = target;
             _velocityHistory.Clear();
             _wasAnchored = false;
-            leftHand.ResetTracking();
-            rightHand.ResetTracking();
+            if (enabled && leftHand != null) leftHand.ResetTracking();
+            if (enabled && rightHand != null) rightHand.ResetTracking();
         }
     }
 }
