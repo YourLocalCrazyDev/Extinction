@@ -50,3 +50,6 @@ mono_crash.*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Preview renders
+/[Ss]creenshots/
