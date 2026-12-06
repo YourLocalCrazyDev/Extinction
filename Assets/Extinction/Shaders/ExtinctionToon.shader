@@ -190,6 +190,8 @@ Shader "Extinction/Toon"
                 LIGHT_LOOP_END
 
                 half rim = pow(1 - saturate(dot(n, v)), _RimPower) * _RimStrength;
+                // No rim glow on surfaces painted (near) black, so the burrows stay pitch dark.
+                rim *= smoothstep(0.0, 0.3, max(input.color.r, max(input.color.g, input.color.b)));
                 color += _RimColor.rgb * rim * (0.35 + 0.65 * notShade);
 
                 color += _EmissionColor.rgb;

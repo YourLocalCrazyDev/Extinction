@@ -252,35 +252,15 @@ namespace Extinction.EditorTools
         }
 
         // Shell plates: a small tiling Voronoi pattern with darker seams.
-        static Vector2[] _shellCells;
 
         static Color ShellPixel(int x, int y, Random r, Color baseColor)
         {
-            if (_shellCells == null)
-            {
-                var cr = new Random(99);
-                _shellCells = new Vector2[7];
-                for (int i = 0; i < _shellCells.Length; i++)
-                    _shellCells[i] = new Vector2((float)cr.NextDouble() * Size, (float)cr.NextDouble() * Size);
-            }
-
-            float best = float.MaxValue, second = float.MaxValue;
-            int bestIndex = 0;
-            for (int i = 0; i < _shellCells.Length; i++)
-            for (int ox = -1; ox <= 1; ox++)
-            for (int oy = -1; oy <= 1; oy++)
-            {
-                Vector2 p = _shellCells[i] + new Vector2(ox * Size, oy * Size);
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), p);
-                if (d < best) { second = best; best = d; bestIndex = i; }
-                else if (d < second) second = d;
-            }
-
-            float shade = 0.92f + (bestIndex % 3) * 0.06f;
-            Color c = baseColor * shade;
+            // Clean base colour with a soft speckle; the shell mesh paints the horizontal plate bands.
+            Color c = baseColor * (0.96f + 0.06f * Noise(x, y, 0.25f, 3f));
+            double s = r.NextDouble();
+            if (s < 0.04) c = Color.Lerp(c, Color.white, 0.18f);
+            else if (s < 0.07) c *= 0.93f;
             c.a = 1f;
-            if (second - best < 1.6f) c = Color.Lerp(baseColor, new Color(0.35f, 0.25f, 0.3f), 0.45f);
-            else if (best < 2.5f) c = Color.Lerp(c, Color.white, 0.25f);
             return c;
         }
 
@@ -319,10 +299,13 @@ namespace Extinction.EditorTools
             Backdrop = Toon("Backdrop", null, new Color(0.93f, 0.90f, 0.86f), rim: 0f);
 
             TurtleSkin = Toon("TurtleSkin", _skinTex, Color.white, rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f), mapping: Mapping.Object, density: 5f);
-            TurtleSkinPlain = Toon("TurtleSkinPlain", null, new Color(0.62f, 0.68f, 0.36f), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
-            TurtleBelly = Toon("TurtleBelly", null, new Color(0.97f, 0.93f, 0.76f), rim: 0.25f);
+            // Same green as the average of the scaly skin texture, so stretchy limbs match the head and body.
+            TurtleSkinPlain = Toon("TurtleSkinPlain", null, Hex("#72b56a"), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
+            TurtleBelly = Toon("TurtleBelly", null, new Color(0.96f, 0.97f, 0.8f), rim: 0.2f); // pale cream (reads warm in the sun)
             TurtleShellUnder = Toon("TurtleShellUnder", null, new Color(0.30f, 0.27f, 0.20f), rim: 0f);
-            TurtleEye = Toon("TurtleEyeWhite", null, new Color(1f, 1f, 0.98f), rim: 0f, gloss: 0.4f);
+            // Slightly cool white with a touch of glow, so the warm sun and sand bounce do not turn it peach.
+            TurtleEye = Toon("TurtleEyeWhite", null, new Color(0.9f, 0.95f, 1f), rim: 0f, gloss: 0.4f,
+                emission: new Color(0.16f, 0.17f, 0.19f), shade: new Color(0.8f, 0.85f, 1f));
             TurtlePupil = Toon("TurtlePupil", null, new Color(0.07f, 0.06f, 0.06f), gloss: 0.8f, rim: 0f);
             TurtleMouth = Toon("TurtleMouth", null, new Color(0.25f, 0.10f, 0.10f), rim: 0f);
             TurtleTongue = Toon("TurtleTongue", null, new Color(0.95f, 0.50f, 0.52f), gloss: 0.4f, rim: 0.1f);
@@ -332,7 +315,7 @@ namespace Extinction.EditorTools
 
             TurtleShells = new Material[ShellPalette.Length];
             for (int i = 0; i < ShellPalette.Length; i++)
-                TurtleShells[i] = Toon("TurtleShell_" + ShellPalette[i].name, _shellTex[i], Color.white, rim: 0.4f, gloss: 0.35f,
+                TurtleShells[i] = Toon("TurtleShell_" + ShellPalette[i].name, _shellTex[i], Color.white, vertexColor: true, rim: 0.4f, gloss: 0.35f,
                     mapping: Mapping.Object, density: 2.2f);
 
             Sky = MakeSkyMaterial();

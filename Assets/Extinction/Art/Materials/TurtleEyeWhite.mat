@@ -41,9 +41,9 @@ Material:
     - _TriSharpness: 12
     - _UseVertexColor: 0
     m_Colors:
-    - _BaseColor: {r: 1, g: 1, b: 0.98, a: 1}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _BaseColor: {r: 0.9, g: 0.95, b: 1, a: 1}
+    - _EmissionColor: {r: 0.16, g: 0.17, b: 0.19, a: 1}
     - _RimColor: {r: 1, g: 0.88, b: 0.72, a: 1}
-    - _ShadeColor: {r: 0.62, g: 0.55, b: 0.85, a: 1}
+    - _ShadeColor: {r: 0.8, g: 0.85, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

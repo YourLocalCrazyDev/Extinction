@@ -57,7 +57,7 @@ namespace Extinction.EditorTools
             Shot(LobbyFolder, "03_egg_cluster", new Vector3(1.5f, 2.0f, -1.5f), new Vector3(9.5f, 3.2f, 2.8f), 70f);
             Shot(LobbyFolder, "04_computer_and_antenna", new Vector3(-2.2f, 1.6f, -5.2f), new Vector3(-8.2f, 6.5f, 0.4f), 78f);
             Shot(LobbyFolder, "05_mode_holes", new Vector3(0f, 2.8f, -3.2f), new Vector3(0f, 0.2f, 3.4f), 70f);
-            Shot(LobbyFolder, "06_entry_tunnel_and_slide", new Vector3(4f, 1.8f, -1f), new Vector3(-8f, 7f, -10f), 75f);
+            Shot(LobbyFolder, "06_entry_tunnel", new Vector3(1.5f, 1.8f, 1f), new Vector3(-4.6f, 9.5f, -12.6f), 75f);
 
             var kb = GameObject.Find("Level/ComputerNook/Keyboard").transform;
             var nook = GameObject.Find("Level/ComputerNook").transform;
@@ -70,6 +70,10 @@ namespace Extinction.EditorTools
             var egg = GameObject.Find("Level/EggCluster/Egg_0").transform.position;
             Shot(LobbyFolder, "09_texture_closeup_egg_and_sand", egg + new Vector3(-3.2f, -0.6f, -1.2f), egg + new Vector3(0f, -1.2f, 0f), 60f);
             Shot(LobbyFolder, "10_overview_from_the_rim", new Vector3(4f, 33f, -27f), new Vector3(0f, 2f, 2f), 62f);
+            var holeXZ = LobbyBuilder.Holes[1].xz;
+            float holeTop = LobbyBuilder.Height(holeXZ.x, holeXZ.z, false);
+            Shot(LobbyFolder, "11_mode_hole_closeup", new Vector3(holeXZ.x + 0.6f, holeTop + 1.9f, holeXZ.z - 2.6f),
+                new Vector3(holeXZ.x, holeTop - 1.2f, holeXZ.z), 60f);
         }
 
         // ------------------------------------------------------------------ models on a plain backdrop
@@ -115,8 +119,7 @@ namespace Extinction.EditorTools
                 Prop("sign_purge", "Level/ModeHoles/Hole_Purge/Sign", 180f, 8f, local: true);
                 Prop("sign_escape_the_island", "Level/ModeHoles/Hole_EscapeTheIsland/Sign", 180f, 8f, local: true);
                 Prop("sign_egg_steal", "Level/ModeHoles/Hole_EggSteal/Sign", 180f, 8f, local: true);
-                Prop("root_arch_over_a_hole", "Level/ModeHoles/Hole_Purge/RootArch", 0f, 12f);
-                Prop("entry_tunnel_and_slide", "Level/EntryTunnel", 40f, 12f);
+                
                 Prop("entry_tunnel_log", "Level/EntryTunnel/TunnelLog", 0f, 15f);
                 Prop("giant_egg", "Level/EggCluster/Egg_0", 20f, 10f);
                 Prop("giant_egg_cracked", "Level/EggCluster/Egg_1", 60f, 15f);
@@ -124,8 +127,6 @@ namespace Extinction.EditorTools
                 Prop("palm_tree", "Level/RimPlants/Palm_0", 0f, 8f);
                 Prop("fern", FirstChild("Level/FloorScatter", "Fern_"), 0f, 30f);
                 Prop("grass_tuft", FirstChild("Level/FloorScatter", "Grass_"), 0f, 30f);
-                Prop("wall_ledge_rock", "Level/WallDetails/Ledge_0", 30f, 20f);
-                Prop("wall_root", "Level/WallDetails/Root_0", 30f, 8f);
                 Prop("hanging_lip_frond", FirstChild("Level/RimPlants", "LipFrond"), 90f, 15f);
 
                 // Shells and pebbles (the floor scatter is one combined mesh, so show a sample).

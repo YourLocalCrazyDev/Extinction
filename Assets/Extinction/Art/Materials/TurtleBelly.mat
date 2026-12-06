@@ -34,14 +34,14 @@ Material:
     - _Gloss: 0
     - _MidThreshold: 0.35
     - _RimPower: 3
-    - _RimStrength: 0.25
+    - _RimStrength: 0.2
     - _ShadeThreshold: -0.05
     - _Tri: 1
     - _TriDensity: 1
     - _TriSharpness: 12
     - _UseVertexColor: 0
     m_Colors:
-    - _BaseColor: {r: 0.97, g: 0.93, b: 0.76, a: 1}
+    - _BaseColor: {r: 0.96, g: 0.97, b: 0.8, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 1, g: 0.88, b: 0.72, a: 1}
     - _ShadeColor: {r: 0.62, g: 0.55, b: 0.85, a: 1}

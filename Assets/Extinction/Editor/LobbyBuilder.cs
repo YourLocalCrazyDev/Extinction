@@ -37,7 +37,7 @@ namespace Extinction.EditorTools
         public static readonly Vector3 ComputerXZ = new Vector3(-7.9f, 0f, -1.2f);
         public static readonly Vector3 CosmeticsXZ = new Vector3(4.2f, 0f, -5.6f);
         public const float NestDepth = 21f;
-        const float ChuteTopAngle = 258f, ChuteBottomAngle = 196f;
+        const float TunnelAngle = 200f; // the entry tunnel, high in the wall above the spawn
 
         public static readonly (GameMode mode, string label, Vector3 xz)[] Holes =
         {
@@ -47,6 +47,7 @@ namespace Extinction.EditorTools
         };
         const float HoleRadius = 1.2f;
         const float HoleDepth = 2.2f;
+        const float ThroatRadius = 0.6f, ThroatDepth = 4f;
 
         /// <summary>Giant eggs: floor position (x, z), size, centre height (NaN = sitting on the floor), tilt, cracked.</summary>
         public static readonly (Vector3 xz, Vector3 size, float y, float tilt, bool cracked)[] Eggs =
@@ -56,7 +57,7 @@ namespace Extinction.EditorTools
             (new Vector3(10.4f, 0f, 3.6f), new Vector3(3.4f, 4.4f, 3.4f), 2.6f, 18f, false),
             (new Vector3(9.2f, 0f, -2.6f), new Vector3(2.8f, 3.6f, 2.8f), float.NaN, -10f, false),
             (new Vector3(12.9f, 0f, 0.0f), new Vector3(3.0f, 3.9f, 3.0f), 6.6f, 24f, false),
-            (new Vector3(12.08f, 0f, 6.67f), new Vector3(2.6f, 3.3f, 2.6f), 8.4f, 20f, true),
+            (new Vector3(2.6f, 0f, 9.2f), new Vector3(2.6f, 3.3f, 2.6f), float.NaN, 12f, true),
             (new Vector3(4.8f, 0f, 8.2f), new Vector3(2.4f, 3.0f, 2.4f), float.NaN, -14f, false),
             (new Vector3(7.4f, 0f, -6.4f), new Vector3(2.2f, 2.8f, 2.2f), float.NaN, 10f, true),
         };
@@ -81,7 +82,7 @@ namespace Extinction.EditorTools
 
             _rng = new Random(1234);
             _meshCounter = 0;
-            _void = StyleKit.Toon("HoleVoid", null, new Color(0.06f, 0.04f, 0.035f), rim: 0f);
+            _void = StyleKit.Toon("HoleVoid", null, Color.black, rim: 0f);
             ClearOldLobbyMeshes();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -180,10 +181,25 @@ namespace Extinction.EditorTools
                     float d = Dist(x, z, h.xz);
                     float t = Mathf.Clamp01(d / HoleRadius);
                     y -= HoleDepth * Mathf.Pow(1f - t * t, 1.3f);
-                    y += 0.16f * Mathf.Exp(-Mathf.Pow((d - HoleRadius - 0.25f) / 0.3f, 2f)); // dug-out sand lip
+                    y -= ThroatDepth * Smooth(ThroatRadius + 0.2f, ThroatRadius - 0.2f, d); // the burrow carries on down into the dark
+                    // Dug-out sand heaped unevenly round the rim.
+                    float a = Mathf.Atan2(z - h.xz.z, x - h.xz.x);
+                    float heap = 0.2f + 0.14f * Mathf.Sin(a * 3f + h.xz.x) + 0.08f * Mathf.Sin(a * 7f + h.xz.z);
+                    y += heap * Mathf.Exp(-Mathf.Pow((d - HoleRadius - 0.3f) / 0.38f, 2f));
                 }
             }
             return y;
+        }
+
+        /// <summary>Top of the sand at (x, z): the floor, or the wall slope where the pit curves up into it.</summary>
+        public static float SupportY(float x, float z)
+        {
+            float r = Mathf.Sqrt(x * x + z * z);
+            float y = r < 12.4f ? Height(x, z) : float.MinValue;
+            float ang = AngleOf(new Vector3(x, 0f, z));
+            float wy = -0.6f;
+            while (wy < 20f && WallR(ang, wy) < r) wy += 0.05f;
+            return Mathf.Max(y, wy);
         }
 
         static Vector3 OnGround(float x, float z, float lift = 0f) => new Vector3(x, Height(x, z) + lift, z);
@@ -194,8 +210,10 @@ namespace Extinction.EditorTools
             Color c = Color.white;
             if (dug > 0.02f)
             {
-                float t = Mathf.Pow(Mathf.Clamp01(dug / HoleDepth), 0.7f);
-                c = Color.Lerp(new Color(0.92f, 0.85f, 0.78f), new Color(0.10f, 0.07f, 0.06f), t);
+                // Darkens with depth, to black well before the throat so the burrow reads as bottomless.
+                float t = Smooth(0.05f, HoleDepth * 0.6f, dug);
+                c = Color.Lerp(new Color(0.9f, 0.82f, 0.74f), new Color(0.32f, 0.22f, 0.17f), Smooth(0f, 0.5f, t));
+                c = Color.Lerp(c, Color.black, Smooth(0.2f, 0.85f, t));
             }
             c *= Color.Lerp(new Color(0.98f, 0.96f, 0.94f), new Color(0.9f, 0.84f, 0.8f), Smooth(7f, 11f, Mathf.Sqrt(x * x + z * z)));
             c.a = 1f;
@@ -355,7 +373,7 @@ namespace Extinction.EditorTools
 
         static void BuildFloor(Transform level)
         {
-            var mesh = SaveMesh(MeshKit.Heightfield(12.5f, 110, (x, z) => Height(x, z), SandColor, 1f), "Floor");
+            var mesh = SaveMesh(MeshKit.Heightfield(12.5f, 150,(x, z) => Height(x, z), SandColor, 1f), "Floor");
             MeshObject("Floor", level, mesh, StyleKit.Sand, Vector3.zero, Quaternion.identity, true);
         }
 
@@ -424,49 +442,12 @@ namespace Extinction.EditorTools
             MeshObject("NestWalls", level, mesh, StyleKit.NestWall, Vector3.zero, Quaternion.identity, true);
         }
 
-        static bool InChuteZone(float angle, float y) => angle > ChuteBottomAngle - 12f && angle < ChuteTopAngle + 14f && y < 15.5f;
+        static bool InChuteZone(float angle, float y) => Mathf.Abs(Mathf.DeltaAngle(angle, TunnelAngle)) < 12f && y > 10f && y < 15f;
 
         static void BuildWallDetails(Transform level)
         {
             var details = new GameObject("WallDetails").transform;
             details.SetParent(level, false);
-
-            // Ledges to rest on and climb.
-            var ledges = new (float angle, float y, float w)[]
-            {
-                (300f, 3.4f, 2.6f), (322f, 7.4f, 2.2f), (18f, 5.0f, 2.4f), (44f, 9.6f, 2.0f), (150f, 4.2f, 2.6f),
-                (122f, 8.2f, 2.2f), (168f, 12.4f, 2.0f), (336f, 13.6f, 2.2f), (282f, 15.2f, 1.8f), (80f, 14.0f, 2.0f),
-            };
-            for (int i = 0; i < ledges.Length; i++)
-            {
-                var (ang, y, w) = ledges[i];
-                var pos = WallPoint(ang, y, 0.75f);
-                var mesh = SaveMesh(MeshKit.Rock(400 + i, new Vector3(w * 1.3f, 0.42f, 2.2f), 0.3f,
-                    new Color(0.82f, 0.74f, 0.66f), new Color(1.02f, 0.98f, 0.92f), 0.2f), "Ledge");
-                MeshObject($"Ledge_{i}", details, mesh, StyleKit.NestWall, pos,
-                    Quaternion.LookRotation(Outward(ang)) * Quaternion.Euler(Range(-4f, 4f), 0f, Range(-6f, 6f)), true);
-            }
-
-            // Roots poking out of the walls and dangling down.
-            var rootTint = new Color(0.9f, 0.82f, 0.74f);
-            int roots = 0;
-            for (int tries = 0; roots < 18 && tries < 200; tries++)
-            {
-                float ang = Range(0f, 360f), y = Range(3f, 19f);
-                if (InChuteZone(ang, y)) continue;
-                float len = Range(1.8f, 3.6f);
-                var path = new List<Vector3>();
-                for (int k = 0; k <= 8; k++)
-                {
-                    float f = k / 8f;
-                    float yy = y - len * Mathf.Pow(f, 1.3f);
-                    float stick = 0.9f * Mathf.Sin(Mathf.Min(1f, f * 1.6f) * Mathf.PI * 0.5f);
-                    path.Add(WallPoint(ang + Mathf.Sin(f * 5f + roots) * 3f, yy, k == 0 ? -0.4f : stick));
-                }
-                MeshObject($"Root_{roots}", details, SaveMesh(PathTube(path, Range(0.17f, 0.26f), 0.04f, 8, rootTint, 0.18f, roots), "Root"),
-                    StyleKit.Root, Vector3.zero, Quaternion.identity, true);
-                roots++;
-            }
 
             // Pebbles and shell fragments packed into the walls.
             Color[] pebbleCols = { new Color(0.62f, 0.58f, 0.55f), new Color(0.75f, 0.70f, 0.64f), new Color(0.52f, 0.47f, 0.45f), new Color(0.85f, 0.80f, 0.72f) };
@@ -586,63 +567,18 @@ namespace Extinction.EditorTools
             var entry = new GameObject("EntryTunnel").transform;
             entry.SetParent(level, false);
 
-            // A hollow log tunnel mouth high in the left wall, tipped slightly down into the pit.
+            // A hollow log tunnel mouth high in the wall behind the spawn, tipped slightly down into the pit.
             const float tunnelY = 12.6f;
-            Vector3 outward = Outward(ChuteTopAngle);
+            Vector3 outward = Outward(TunnelAngle);
             Vector3 axis = (-outward * Mathf.Cos(12f * Mathf.Deg2Rad) + Vector3.down * Mathf.Sin(12f * Mathf.Deg2Rad)).normalized;
-            Vector3 logCentre = outward * (ProfileR(tunnelY) - 0.3f) + Vector3.up * tunnelY;
+            Vector3 logCentre = outward * (WallR(TunnelAngle, tunnelY) + 0.4f) + Vector3.up * tunnelY; // back half buried in the wall
             MeshObject("TunnelLog", entry, SaveMesh(MeshKit.HollowLog(3.6f, 1.2f, 0.22f, 7), "TunnelLog"), StyleKit.Bark,
                 logCentre, Quaternion.FromToRotation(Vector3.up, axis), true);
             MeshObject("TunnelDark", entry, SaveMesh(MeshKit.Disc(1.02f, 20, Color.white, Color.white), "TunnelDark"), _void,
-                logCentre - axis * 0.9f, Quaternion.FromToRotation(Vector3.up, axis), false, true, false);
-            Vector3 mouth = logCentre + axis * 1.8f;
+                logCentre + axis * 0.45f, Quaternion.FromToRotation(Vector3.up, axis), false, true, false); // dark tunnel just in front of the wall face
 
-            // The slide: a wooden trough spiralling down the wall to the floor.
-            var path = new List<Vector3> { mouth + Vector3.down * 0.75f };
-            float startY = path[0].y;
-            const int steps = 26;
-            for (int k = 1; k <= steps; k++)
-            {
-                float f = k / (float)steps;
-                float ang = Mathf.Lerp(ChuteTopAngle, ChuteBottomAngle, f);
-                float y = Mathf.Lerp(0.5f, startY, Mathf.Pow(1f - f, 1.6f));
-                float r = Mathf.Min(ProfileR(y), WallR(ang, y)) - 1.95f;
-                var p = Outward(ang) * r;
-                p.y = Mathf.Max(y, Height(p.x, p.z) + 0.5f);
-                path.Add(p);
-            }
-            // Run-out onto the floor.
-            Vector3 last = path[path.Count - 1];
-            Vector3 toCentre = new Vector3(-last.x, 0f, -last.z).normalized;
-            Vector3 along = Vector3.Lerp(new Vector3(path[path.Count - 1].x - path[path.Count - 2].x, 0f, path[path.Count - 1].z - path[path.Count - 2].z).normalized, toCentre, 0.5f).normalized;
-            for (int k = 1; k <= 3; k++)
-            {
-                var p = last + along * (0.8f * k);
-                p.y = Height(p.x, p.z) + 0.45f;
-                path.Add(p);
-            }
-
-            MeshObject("Slide", entry, SaveMesh(Trough(path, 1.05f, 0.14f), "Slide"), StyleKit.Wood, Vector3.zero, Quaternion.identity, true);
-            var driftTint = new Color(1f, 0.96f, 0.9f);
-            foreach (int side in new[] { -1, 1 })
-            {
-                var rim = new List<Vector3>();
-                for (int i = 0; i < path.Count; i++)
-                    rim.Add(path[i] + TroughSide(path, i) * (1.05f * side));
-                MeshObject(side < 0 ? "SlideRail_L" : "SlideRail_R", entry, SaveMesh(PathTube(rim, 0.13f, 0.13f, 8, driftTint, 0.12f, 30 + side), "SlideRail"),
-                    StyleKit.Driftwood, Vector3.zero, Quaternion.identity, true);
-            }
-            // Driftwood props holding the slide off the wall.
-            for (int k = 4; k < path.Count - 4; k += 5)
-            {
-                var top = path[k] + Vector3.down * 0.5f;
-                var foot = WallPoint(AngleOf(path[k]), Mathf.Max(0.2f, top.y - 2.2f), -0.3f);
-                MeshObject("SlideProp", entry, SaveMesh(Branch(top, foot, 0.12f, 0.1f, 0.15f, 60 + k, driftTint), "SlideProp"),
-                    StyleKit.Driftwood, Vector3.zero, Quaternion.identity, true);
-            }
-
-            Vector3 end = path[path.Count - 1];
-            Vector3 spawn = OnGround(end.x + along.x * 1.2f, end.z + along.z * 1.2f, 0.05f);
+            // No slide: players tumble out of the tunnel and land on the pit floor below it.
+            Vector3 spawn = OnGround(SpawnXZ.x, SpawnXZ.z, 0.05f);
             var spawnMarker = new GameObject("SpawnPoint").transform;
             spawnMarker.SetParent(level, false);
             spawnMarker.position = spawn;
@@ -734,6 +670,9 @@ namespace Extinction.EditorTools
 
             var terminal = computer.gameObject.AddComponent<ComputerTerminal>();
             terminal.screen = text;
+
+            // Bigger, so the screen is easy to read from turtle height (scales about its feet on the sand).
+            computer.localScale = Vector3.one * 1.3f;
 
             BuildAntenna(nook, computer.TransformPoint(new Vector3(0.3f, 0f, 0.65f)));
             BuildKeyboard(nook, terminal);
@@ -889,7 +828,7 @@ namespace Extinction.EditorTools
         static void BuildKeyboard(Transform nook, ComputerTerminal terminal)
         {
             // A flat rock in front of the computer with a big chunky keyboard on top, tilted towards the player.
-            var rockXZ = nook.TransformPoint(new Vector3(0f, 0f, -1.25f));
+            var rockXZ = nook.TransformPoint(new Vector3(0f, 0f, -1.4f));
             var rockPos = OnGround(rockXZ.x, rockXZ.z, 0.2f);
             MeshObject("KeyboardRock", nook, SaveMesh(MeshKit.Rock(77, new Vector3(1.4f, 0.75f, 0.95f), 0.25f,
                 new Color(0.82f, 0.75f, 0.68f), new Color(1.02f, 0.98f, 0.94f), 0.3f), "KeyboardRock"),
@@ -974,33 +913,26 @@ namespace Extinction.EditorTools
             {
                 var (mode, label, xz) = Holes[i];
                 var bottom = OnGround(xz.x, xz.z);
-                var hole = Group($"Hole_{mode}", holes, bottom, Quaternion.identity);
+                float top = Height(xz.x, xz.z, false);
+                var hole = Group($"Hole_{mode}", holes, new Vector3(xz.x, top, xz.z), Quaternion.identity);
 
-                MeshObject("Void", hole, SaveMesh(MeshKit.Disc(0.6f, 18, Color.white, Color.white, 0.15f, i), "Void"),
-                    _void, bottom + Vector3.up * 0.04f, Quaternion.identity, false, true, false);
+                // Black plug deep in the throat: nothing to see at the bottom but dark.
+                MeshObject("Void", hole, SaveMesh(MeshKit.Disc(ThroatRadius + 0.25f, 18, Color.white, Color.white, 0.1f, i), "Void"),
+                    _void, bottom + Vector3.up * 0.6f, Quaternion.identity, false, true, false);
 
                 var trigger = new GameObject("Trigger");
                 trigger.transform.SetParent(hole, false);
-                trigger.transform.position = bottom + Vector3.up * 0.5f;
+                trigger.transform.position = new Vector3(xz.x, top - HoleDepth + 0.6f, xz.z);
                 var box = trigger.AddComponent<BoxCollider>();
                 box.isTrigger = true;
-                box.size = new Vector3(1.3f, 0.9f, 1.3f);
+                box.size = new Vector3(1.3f, 1.3f, 1.3f);
                 var mh = trigger.AddComponent<ModeHole>();
                 mh.mode = mode;
                 mh.spawnPoint = spawnPoint;
 
-                // A gnarly root arching over the burrow.
                 Vector3 toHole = new Vector3(xz.x - SpawnXZ.x, 0f, xz.z - SpawnXZ.z).normalized;
                 Vector3 across = Vector3.Cross(Vector3.up, toHole);
-                var arch = new List<Vector3>();
-                for (int k = 0; k <= 10; k++)
-                {
-                    float f = k / 10f;
-                    var p = xz + across * Mathf.Lerp(-1.75f, 1.75f, f) - toHole * 0.4f;
-                    arch.Add(new Vector3(p.x, Height(p.x, p.z, false) - 0.3f + Mathf.Sin(f * Mathf.PI) * 1.25f, p.z));
-                }
-                MeshObject("RootArch", hole, SaveMesh(PathTube(arch, 0.16f, 0.12f, 8, new Color(0.9f, 0.82f, 0.74f), 0.18f, 80 + i), "RootArch"),
-                    StyleKit.Root, Vector3.zero, Quaternion.identity, true);
+
 
                 // Hand-painted sign behind the hole, facing the spawn.
                 var signXZ = xz + toHole * (HoleRadius + 1.1f);
@@ -1075,9 +1007,21 @@ namespace Extinction.EditorTools
             eggs.SetParent(level, false);
             for (int i = 0; i < Eggs.Length; i++)
             {
-                var (xz, size, y, tilt, cracked) = Eggs[i];
-                float cy = float.IsNaN(y) ? Height(xz.x, xz.z) + size.y * 0.5f - size.y * 0.22f : y;
+                var (xz, size, oldY, tilt, cracked) = Eggs[i];
+                // Seat the egg in the sand (floor or wall slope): its lowest footprint point decides, then
+                // it sinks about a fifth of its height so nothing floats, with a little mound round it.
+                float centre = SupportY(xz.x, xz.z), lowest = centre;
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * Mathf.PI / 4f;
+                    lowest = Mathf.Min(lowest, SupportY(xz.x + Mathf.Cos(a) * size.x * 0.32f, xz.z + Mathf.Sin(a) * size.x * 0.32f));
+                }
+                float ground = Mathf.Lerp(lowest, centre, 0.25f);
+                float cy = ground + size.y * 0.5f - size.y * 0.2f;
                 var pos = new Vector3(xz.x, cy, xz.z);
+                Debug.Log($"[Extinction] Egg {i}: centre support {centre:F2}, lowest {lowest:F2}, centre y {cy:F2} (was {oldY:F2})");
+                MeshObject($"EggMound_{i}", eggs, SaveMesh(MeshKit.Dome(size.x * 0.66f, 0.42f, 6, 22, new Color(0.97f, 0.92f, 0.86f), 0.12f), "EggMound"),
+                    StyleKit.Sand, new Vector3(xz.x, lowest - 0.1f, xz.z), Quaternion.Euler(0f, Range(0f, 360f), 0f), false, true, false);
                 // Lean towards the pit centre (or away) a little, and spin for variety.
                 Vector3 inward = new Vector3(-xz.x, 0f, -xz.z).normalized;
                 var rot = Quaternion.AngleAxis(tilt, Vector3.Cross(Vector3.up, inward)) * Quaternion.Euler(0f, Range(0f, 360f), 0f);
