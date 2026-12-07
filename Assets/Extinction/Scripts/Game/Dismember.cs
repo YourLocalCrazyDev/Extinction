@@ -40,6 +40,13 @@ namespace Extinction.Game
                 MakePiece(root.transform, part, renderers, centre, hitFrom);
             }
 
+            // Cosmetics worn on the body (scarves, sails...) fly off as their own piece.
+            var worn = new List<MeshRenderer>();
+            foreach (var r in all)
+                if (BelongsToPrefix(r.transform, avatar.transform, "Cosmetic_") && !BelongsTo(r.transform, avatar.transform, new[] { "Head" }))
+                    worn.Add(r);
+            if (worn.Count > 0) MakePiece(root.transform, "Cosmetic", worn, centre, hitFrom);
+
             Puff(centre, 16);
             Sfx.Play(Sfx.Pop, centre, 1f, Random.Range(0.9f, 1.15f));
             avatar.gameObject.SetActive(false);
@@ -52,6 +59,13 @@ namespace Extinction.Game
             for (var p = t; p != null && p != stop; p = p.parent)
                 foreach (var n in names)
                     if (p.name == n) return true;
+            return false;
+        }
+
+        static bool BelongsToPrefix(Transform t, Transform stop, string prefix)
+        {
+            for (var p = t; p != null && p != stop; p = p.parent)
+                if (p.name.StartsWith(prefix)) return true;
             return false;
         }
 

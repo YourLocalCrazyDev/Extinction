@@ -29,6 +29,8 @@ namespace Extinction.EditorTools
         static readonly Vector3 LeftHandPos = new Vector3(-0.6f, 0.98f, 0.16f);
         static readonly Vector3 TorsoSize = new Vector3(0.46f, 0.95f, 0.48f);
         static readonly Vector3 SkullRadii = new Vector3(0.1f, 0.1f, 0.13f);
+        /// <summary>The whole head (skull, beak, eyes, crest) is scaled up by this: a big, top-heavy, creepy head.</summary>
+        public const float HeadScale = 1.45f;
 
         static readonly Color FeatherBase = new Color(0.92f, 0.92f, 0.95f);
         static readonly Color FeatherTip = new Color(0.95f, 1.05f, 1.3f); // tips catch the blue sheen
@@ -73,6 +75,7 @@ namespace Extinction.EditorTools
 
             // ---- head: small skull, long hooked pale beak, four small pale glowing eyes, a few torn crest feathers
             var head = Group("Head", root.transform, HeadPos);
+            head.localScale = Vector3.one * HeadScale;
             hidden.Add(Part("Skull", head, Cached("Skull", () => MeshKit.Blob(SkullRadii * 2f, Color.white, 3)), StyleKit.BirdSkin, Vector3.zero));
             hidden.Add(Part("HeadFeathers", head, Cached("HeadFeathers", HeadFeathers), StyleKit.BirdFeather, Vector3.zero));
             hidden.Add(Part("Beak", head, Cached("Beak", Beak), StyleKit.BirdBeak, Vector3.zero));

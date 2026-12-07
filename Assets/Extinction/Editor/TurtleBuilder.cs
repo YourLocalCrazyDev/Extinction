@@ -22,7 +22,12 @@ namespace Extinction.EditorTools
 
         // Layout (metres, root = feet). The head pivot is between the eyes (where the headset is).
         public static readonly Vector3 BodyPos = new Vector3(0f, 0.27f, 0f);
-        public static readonly Vector3 HeadPos = new Vector3(0f, 0.65f, 0.05f);
+        public static readonly Vector3 HeadPos = new Vector3(0f, 0.72f, 0.05f);
+        /// <summary>
+        /// The head (skull, eyes, smile, and any hat or glasses worn on it) is built at the sizes below and
+        /// then scaled up by this, so the turtle has a big cute head. The head pivot stays where the headset is.
+        /// </summary>
+        public const float HeadScale = 1.4f;
         static readonly Vector3 LeftFlipperPos = new Vector3(-0.54f, 0.37f, 0.03f);
 
         // Head shape (ellipsoid radii), used to put the eyes and smile right on its surface.
@@ -68,6 +73,7 @@ namespace Extinction.EditorTools
 
             // ---- head: a clean round ball, dot eyes on the sides, a small closed smile
             var head = Group("Head", root.transform, HeadPos);
+            head.localScale = Vector3.one * HeadScale; // big cute head (HeadPos was raised so it still sits on the shoulders)
             hidden.Add(Part("Skull", head, Blob("Skull", SkullRadii * 2f, 3), skin, Vector3.zero));
             foreach (int side in new[] { -1, 1 })
                 AddEye(head, hidden, side < 0 ? "L" : "R", new Vector3(side, 0.12f, 0.62f));

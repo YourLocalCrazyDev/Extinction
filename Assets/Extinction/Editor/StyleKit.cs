@@ -38,6 +38,9 @@ namespace Extinction.EditorTools
         public static Material BirdFeather, BirdSkin, BirdBeak, BirdEye, BirdTalon, Dust, Ghost, EggGlow,
             JungleFloor, Ruin, Moss, Burrow, Seaweed, Foam, Canopy;
 
+        // Cosmetics (vertex coloured), the tunnels map and the map vote boards.
+        public static Material Cosmetic, CosmeticShiny, TunnelEarth, LightShaft, SkyHole;
+
         public static readonly (string name, Color color)[] ShellPalette =
         {
             ("Sand", new Color(0.86f, 0.72f, 0.50f)),
@@ -389,6 +392,13 @@ namespace Extinction.EditorTools
             Burrow = Toon("Burrow", null, new Color(0.18f, 0.12f, 0.08f), rim: 0f);
             Seaweed = Toon("SeaweedLeaf", _leafTex, new Color(0.55f, 0.8f, 0.55f), vertexColor: true, rim: 0.3f, density: 2f);
             Canopy = Toon("Canopy", _mossTex, new Color(0.85f, 1f, 0.8f), vertexColor: true, rim: 0.35f, shade: new Color(0.35f, 0.55f, 0.75f), density: 0.6f);
+            Cosmetic = Toon("Cosmetic", null, Color.white, vertexColor: true, rim: 0.3f, gloss: 0.2f);
+            CosmeticShiny = Toon("CosmeticShiny", null, Color.white, vertexColor: true, rim: 0.35f, gloss: 0.7f, rimColor: new Color(1f, 0.97f, 0.9f));
+            // Packed earth and sand inside the nest tunnels: the packed-sand texture, darker, vertex coloured for damp/roots.
+            TunnelEarth = Toon("TunnelEarth", _wallTex, new Color(0.78f, 0.66f, 0.54f), vertexColor: true, rim: 0.12f, density: 0.45f,
+                shade: new Color(0.42f, 0.32f, 0.45f));
+            LightShaft = GlowMaterial("LightShaft", new Color(1f, 0.93f, 0.7f, 0.16f));
+            SkyHole = Toon("SkyHole", null, new Color(0.85f, 0.93f, 1f), rim: 0f, emission: new Color(2.2f, 2.4f, 2.6f));
             Foam = Toon("Foam", null, new Color(0.96f, 0.98f, 1f), rim: 0f, emission: new Color(0.25f, 0.27f, 0.3f));
 
             TurtleShells = new Material[ShellPalette.Length];
@@ -428,6 +438,32 @@ namespace Extinction.EditorTools
             mat.SetColor("_EmissionColor", emission ?? Color.black);
             mat.SetColor("_ShadeColor", shade ?? new Color(0.62f, 0.55f, 0.85f));
             mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Soft see-through glow (light shafts): URP Unlit, transparent, additive-ish.</summary>
+        static Material GlowMaterial(string name, Color color)
+        {
+            string path = $"{MaterialFolder}/{name}.mat";
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f); // additive
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_Cull", 0f); // both sides
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
         }

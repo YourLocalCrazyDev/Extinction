@@ -40,7 +40,18 @@ namespace Extinction.Economy
         public static event Action<int> Changed;
 
         /// <summary>Set by the PC test rig (or anything else) to make seaweed infinite.</summary>
-        public static bool Infinite { get; set; }
+        public static bool Infinite
+        {
+            get => _infinite;
+            set
+            {
+                if (_infinite == value) return;
+                _infinite = value;
+                Changed?.Invoke(Balance); // shop signs and price tags refresh
+            }
+        }
+
+        static bool _infinite;
 
         static ISeaweedStore _store;
         static int _balance = -1;
