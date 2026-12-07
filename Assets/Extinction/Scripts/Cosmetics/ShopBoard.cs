@@ -1,5 +1,6 @@
 using Extinction.Economy;
 using TMPro;
+using Extinction.UI;
 using UnityEngine;
 
 namespace Extinction.Cosmetics
@@ -12,6 +13,11 @@ namespace Extinction.Cosmetics
     {
         public TextMeshPro label;
         public string title = "SHELL SHOP";
+
+        void Awake()
+        {
+            if (label != null) UiTheme.Style(label, TextKind.Title, UiTheme.Cream);
+        }
 
         void OnEnable()
         {
@@ -31,8 +37,9 @@ namespace Extinction.Cosmetics
         void UpdateLabel()
         {
             if (label == null) return;
-            string money = Seaweed.Infinite ? "PC mode: everything free" : $"your seaweed: {Seaweed.Balance}";
-            label.text = $"{title}\n<size=45%>poke an item to buy / wear it  ·  {money}</size>";
+            string green = UiTheme.Html(UiTheme.Seaweed), sun = UiTheme.Html(UiTheme.Sun);
+            string money = Seaweed.Infinite ? $"<color={green}>PC MODE: ALL FREE</color>" : $"SEAWEED <color={green}>{Seaweed.Balance}</color>";
+            label.text = $"<color={sun}>{title}</color>\n<size=42%>poke an item to buy / wear it   {money}</size>";
         }
     }
 }

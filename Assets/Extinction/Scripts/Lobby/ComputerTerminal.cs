@@ -1,5 +1,6 @@
 using Extinction.Characters;
 using Extinction.Online;
+using Extinction.UI;
 using TMPro;
 using UnityEngine;
 
@@ -41,6 +42,48 @@ namespace Extinction.Lobby
         {
             PlayerName = PlayerPrefs.GetString(NameKey, "TURTLE" + Random.Range(10, 99));
             _blip = MakeBlip();
+            DressScreen();
+        }
+
+        /// <summary>
+        /// The pixel-terminal look: Shell Pixel in glowing sea-green, a dark sea frame, faint scanlines
+        /// over the glass, and a little turtle in the corner. All made at runtime, no scene rebuild needed.
+        /// </summary>
+        void DressScreen()
+        {
+            if (screen == null) return;
+            UiTheme.Style(screen, TextKind.Screen);
+            screen.fontStyle = FontStyles.Normal;
+            screen.lineSpacing = 4f;
+            screen.sortingOrder = 2;
+            var glass = screen.transform.parent;
+            var size = screen.rectTransform.sizeDelta + new Vector2(0.03f, 0.03f);
+            var z = screen.transform.localPosition.z;
+            UiTheme.Panel(glass, "ScreenFrame", new Vector3(0f, 0f, z + 0.004f), size, PanelStyle.Sea, 0.022f, 1);
+            var lines = new GameObject("Scanlines").AddComponent<SpriteRenderer>();
+            lines.transform.SetParent(glass, false);
+            lines.transform.localPosition = new Vector3(0f, 0f, z - 0.002f);
+            lines.sprite = ScanlineSprite();
+            lines.drawMode = SpriteDrawMode.Tiled;
+            lines.size = size - new Vector2(0.03f, 0.03f);
+            lines.sortingOrder = 3;
+            var corner = UiTheme.IconObject(glass, UiTheme.Icon.Turtle, new Vector3(size.x * 0.5f - 0.08f, size.y * 0.5f - 0.07f, z - 0.001f), 0.09f, 2);
+            corner.color = new Color(1f, 1f, 1f, 0.9f);
+        }
+
+        static Sprite _scanlines;
+
+        static Sprite ScanlineSprite()
+        {
+            if (_scanlines != null) return _scanlines;
+            var tex = new Texture2D(1, 4, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            tex.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.22f));
+            tex.SetPixel(0, 1, new Color(0f, 0f, 0f, 0f));
+            tex.SetPixel(0, 2, new Color(0f, 0f, 0f, 0f));
+            tex.SetPixel(0, 3, new Color(0f, 0f, 0f, 0f));
+            tex.Apply();
+            _scanlines = Sprite.Create(tex, new Rect(0, 0, 1, 4), new Vector2(0.5f, 0.5f), 4f / 0.012f, 0, SpriteMeshType.FullRect);
+            return _scanlines;
         }
 
         void Start()
@@ -192,13 +235,15 @@ namespace Extinction.Lobby
             string shell = localTurtle != null ? localTurtle.ShellName.ToUpperInvariant() : "-";
             string roomMark = _field == Field.Room ? ">" : " ";
             string nameMark = _field == Field.Name ? ">" : " ";
+            string sun = UiTheme.Html(UiTheme.Sun), cream = UiTheme.Html(UiTheme.Cream), green = UiTheme.Html(UiTheme.Seaweed);
+            string sand = UiTheme.Html(UiTheme.Sand), coral = UiTheme.Html(UiTheme.Coral);
             screen.text =
-                "<size=130%><b>EXTINCTION</b></size>\n" +
-                $"<mspace=0.62em>{roomMark}ROOM  {room}\n" +
-                $"{nameMark}NAME  {name}\n" +
-                $" SHELL {shell}</mspace>\n" +
-                $"<size=70%>{_status}</size>\n" +
-                $"<size=55%>{OnlinePlay.StatusLine}{(OnlinePlay.Muted ? "  ·  MUTED" : "")}</size>";
+                $"<size=125%><color={sun}>EXTINCTION</color></size>\n" +
+                $"<mspace=0.7em>{roomMark}ROOM  <color={cream}>{room}</color>\n" +
+                $"{nameMark}NAME  <color={cream}>{name}</color>\n" +
+                $" SHELL <color={cream}>{shell}</color></mspace>\n" +
+                $"<size=70%><color={green}>{_status}</color></size>\n" +
+                $"<size=55%><color={sand}>{OnlinePlay.StatusLine}</color>{(OnlinePlay.Muted ? $"  <color={coral}>MUTED</color>" : "")}</size>";
         }
 
         static AudioClip MakeBlip()

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Extinction.Lobby;
+using Extinction.UI;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -76,7 +77,7 @@ namespace Extinction.Game
                     int slot = Delivered;
                     egg.Deliver(home.position + Quaternion.Euler(0f, slot * 120f, 0f) * new Vector3(0.5f, 0.3f, 0f));
                     OnCarryChanged(p, false);
-                    Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", new Color(1f, 0.92f, 0.5f), 1.5f);
+                    Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", UiTheme.Sun, 1.5f, UiTheme.Icon.Egg);
                 }
             }
 
@@ -119,7 +120,7 @@ namespace Extinction.Game
         public override void OnEggPicked(StealEgg egg, Participant who)
         {
             OnCarryChanged(who, true);
-            if (who.isLocal) Hud.Show("GOT AN EGG!", "Bring it to the burrow", new Color(0.6f, 0.85f, 1f), 1.5f);
+            if (who.isLocal) Hud.Show("GOT AN EGG!", "Bring it to the burrow", UiTheme.Aqua, 1.5f, UiTheme.Icon.Egg);
         }
 
         public override void OnEggDropped(StealEgg egg, Participant who) => OnCarryChanged(who, false);

@@ -104,6 +104,25 @@ the ocean, spawn points, the mode object, the player rig and the navmesh. Textur
 in world space by the toon shader, so nothing gets stretched. Meshes are kept simple and
 combined where possible for Quest.
 
+## UI look
+
+- **Font.** Shell Pixel, our own pixel font: `Tools/fonts/make_shell_pixel.py` draws every glyph as a
+  little grid and writes `Resources/Fonts/ShellPixel.ttf` (run it again after changing a glyph). All caps;
+  lowercase maps to the capitals. `UiTheme.Font` turns it into a TextMeshPro font at runtime, with the
+  default font as fallback for anything it lacks.
+- **Theme** (`Scripts/UI/UiTheme.cs`): the palette; four text styles (Title, Body, Screen, Ink), one
+  shared material each; pixel-framed panels (sliced sprites drawn in code: Sand, Sea, Seaweed, Coral,
+  Shell, Glow); pixel icons (seaweed, egg, clock, crown, mic, mic off, turtle, bird, star).
+  When a scene loads, any text nobody styled gets the font (light text as Title, dark text as Ink).
+- **Juice** (`Scripts/UI/UiJuice.cs`): `Press()` squash-bounce, `Pop()` springy grow, `SetPulse()`
+  heartbeat, `SetHovered()` glow. `UiHover` lights up whatever the PC crosshair points at, or what a VR
+  fingertip is within 5 cm of: one raycast and two small overlap checks per frame. Juice only runs while
+  something is animating.
+- **Where it's used.** Computer screen and keys (`ComputerTerminal`, `PokeKey`), map vote (`MapVote`),
+  HUD (`Hud`: `Show(big, sub, colour, seconds, icon)`, `Status`, `Urgent`), the map clock
+  (`GameModeManager`), Shell Shop (`ShopItem`, `ShopBoard`) and online name tags (`NetPlayer`).
+  All of it is applied at runtime, so it shows without rebuilding the scenes.
+
 ## Multiplayer (Normcore)
 
 - **Package and switch.** Normcore (`com.normalvr.normcore`) comes from Normal's package registry

@@ -1,3 +1,5 @@
+using Extinction.UI;
+using TMPro;
 using UnityEngine;
 
 namespace Extinction.Lobby
@@ -24,10 +26,19 @@ namespace Extinction.Lobby
         float _press;
         Vector3 _capRest;
 
+        UiJuice _juice;
+
         void Awake()
         {
             if (cap != null)
                 _capRest = cap.localPosition;
+            // Pixel-font label, a squashy bounce when pressed and a glow while pointed at.
+            var label = GetComponentInChildren<TextMeshPro>(true);
+            if (label != null) UiTheme.Style(label, TextKind.Ink);
+            _juice = gameObject.AddComponent<UiJuice>();
+            _juice.target = cap;
+            var capRenderer = cap != null ? cap.GetComponent<Renderer>() : null;
+            if (capRenderer != null) _juice.glowRenderers = new[] { capRenderer };
         }
 
         void OnTriggerEnter(Collider other)
@@ -43,6 +54,7 @@ namespace Extinction.Lobby
                 return;
             _lastPress = Time.time;
             _press = 1f;
+            if (_juice != null) _juice.Press();
             if (tip != null)
                 tip.Haptic();
             if (terminal != null)

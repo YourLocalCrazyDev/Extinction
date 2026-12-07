@@ -5,6 +5,7 @@ using Extinction.Economy;
 using Extinction.Lobby;
 using Extinction.Online;
 using Extinction.Player;
+using Extinction.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
@@ -60,7 +61,18 @@ namespace Extinction.Game
         public virtual void OnEggPicked(StealEgg egg, Participant who) { }
         public virtual void OnEggDropped(StealEgg egg, Participant who) { }
 
-        void Awake() => Instance = this;
+        UiJuice _timerJuice;
+
+        void Awake()
+        {
+            Instance = this;
+            // The big clock on the map: pixel font, pulses in the last 10 seconds.
+            if (bigTimer != null)
+            {
+                UiTheme.Style(bigTimer, TextKind.Title, UiTheme.Cream);
+                _timerJuice = bigTimer.gameObject.AddComponent<UiJuice>();
+            }
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         IEnumerator Start()
@@ -93,7 +105,7 @@ namespace Extinction.Game
             State = RoundState.Countdown;
             for (int i = countdownSeconds; i > 0; i--)
             {
-                Hud.Show(i.ToString(), RoleLine(), Color.white, 1.1f);
+                Hud.Show(i.ToString(), RoleLine(), UiTheme.Sun, 1.1f, UiTheme.Icon.Clock);
                 Sfx.Play(Sfx.Beep);
                 float t = Time.time + 1f;
                 while (Time.time < t)
@@ -102,7 +114,7 @@ namespace Extinction.Game
                     yield return null;
                 }
             }
-            Hud.Show("GO!", null, new Color(0.6f, 1f, 0.6f), 1.2f);
+            Hud.Show("GO!", null, UiTheme.Seaweed, 1.2f);
             Sfx.Play(Sfx.Go);
 
             State = RoundState.Playing;
@@ -115,18 +127,28 @@ namespace Extinction.Game
                 TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
                 Tick();
                 Hud.Status(StatusLine());
-                if (bigTimer != null) bigTimer.text = Clock(TimeLeft);
+                bool urgent = TimeLeft > 0f && TimeLeft <= 10f;
+                Hud.Urgent(urgent);
+                if (bigTimer != null)
+                {
+                    bigTimer.text = Clock(TimeLeft);
+                    bigTimer.color = urgent ? UiTheme.Coral : UiTheme.Cream;
+                    if (_timerJuice != null) _timerJuice.SetPulse(urgent, 9f, 0.1f);
+                }
                 winner = CheckWinner();
                 yield return null;
             }
 
             State = RoundState.Ended;
+            Hud.Urgent(false);
+            if (_timerJuice != null) _timerJuice.SetPulse(false);
             if (OnlinePlay.InMatch) OnlinePlay.Service.MatchEnded();
             bool won = winner == _localRole;
             int reward = Seaweed.AwardRound(won);
             GameSession.LastResult = winner == Role.Turtle ? "TURTLES WIN" : "BIRD WINS";
             Hud.Show(GameSession.LastResult, $"{(won ? "You won!" : "You lost.")}   +{reward} seaweed",
-                winner == Role.Turtle ? new Color(0.6f, 1f, 0.65f) : new Color(1f, 0.55f, 0.5f), resultSeconds);
+                winner == Role.Turtle ? UiTheme.Seaweed : UiTheme.Coral, resultSeconds,
+                won ? UiTheme.Icon.Crown : UiTheme.Icon.Seaweed);
             Sfx.Play(won ? Sfx.Jingle : Sfx.Screech);
             float back = Time.time + resultSeconds;
             while (Time.time < back)
@@ -193,7 +215,8 @@ namespace Extinction.Game
             if (reveal)
             {
                 Hud.Show(_localRole == Role.Bird ? "You are the BIRD" : "You are a TURTLE", RoleHint(),
-                    _localRole == Role.Bird ? new Color(1f, 0.55f, 0.5f) : new Color(0.6f, 1f, 0.65f), introSeconds + 0.5f);
+                    _localRole == Role.Bird ? UiTheme.Coral : UiTheme.Seaweed, introSeconds + 0.5f,
+                    _localRole == Role.Bird ? UiTheme.Icon.Bird : UiTheme.Icon.Turtle);
                 Sfx.Play(_localRole == Role.Bird ? Sfx.Screech : Sfx.Pickup);
             }
         }

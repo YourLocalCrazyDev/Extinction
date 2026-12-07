@@ -4,6 +4,26 @@ Every change to the game, newest first, in plain language.
 
 ## 2026-12-07
 
+- **New look for all the UI.** Our own chunky pixel font, Shell Pixel (drawn pixel by pixel in
+  `Tools/fonts/make_shell_pixel.py`, no outside font), in a beach palette: sand, cream, deep sea, seaweed
+  green, coral and sunny yellow. Text sits on pixel-framed panels with rounded corners and a bevel.
+  - Lobby computer: glowing sea-green terminal text in a dark sea frame, faint scanlines, a turtle in
+    the corner, coloured fields.
+  - Keyboard: pixel labels; keys squash and bounce when pressed and glow when you point at them.
+  - Map vote: sand cards with the map name, a tally badge that pops when votes land, a glow on the card
+    you point at; your vote turns the card shell-white, the winner turns green; the countdown turns
+    coral and pulses in the last 3 seconds.
+  - HUD: messages on framed banners with pixel icons (turtle, bird, clock, egg, crown, seaweed); the
+    countdown numbers pop; the status bar turns coral and pulses in the last 10 seconds, like the big
+    map clock.
+  - Shell Shop: price tags are sand cards with a seaweed coin (green when worn, coral when you can't
+    afford it); items glow when pointed at and bounce when poked.
+  - Online name tags on small sea panels, with a mic icon while someone talks (crossed out if muted).
+- **MUTE key** moved to the front row between M and ENTER (it overlapped K and L). Needs a lobby rebuild.
+- **Rebuilt in Unity** (Build Everything on Nates-PC): the lobby, the Jungle, Dunes, Beach and Tunnels
+  maps, the legless bird, bigger heads, cosmetics and the network prefabs. The old one-scene-per-mode
+  scenes are gone. Normcore 3.7.0 is installed and the multiplayer code is switched on.
+
 - **Play starts in the Lobby.** Pressing Play in Unity used to play whatever scene was open (so you could
   start inside a map instead of the lobby). Now Play always starts in the Lobby, at the spawn under the
   entry tunnel, and the Lobby is scene 0 in Build Settings (the empty template SampleScene is gone).

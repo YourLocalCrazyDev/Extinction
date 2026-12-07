@@ -66,7 +66,9 @@ namespace Extinction.Online
         Transform _feet;
         CatchTarget _catchZone;
         TextMeshPro _tag;
-        Transform _dot;
+        Transform _dot, _tagRoot;
+        SpriteRenderer _tagPanel, _mic;
+        string _tagText;
         string _builtOutfit;
         int _builtShell = -1;
         int _lastCarry = -1;
@@ -264,20 +266,28 @@ namespace Extinction.Online
                 _feet.position = head.position + Vector3.down * eye;
             }
 
-            // Name tag over the head, facing the camera; the dot grows while they talk.
+            // Name tag over the head, facing the camera; the mic icon shows (and bounces) while they talk.
             var cam = Camera.main;
-            if (_tag != null && head != null)
+            if (_tagRoot != null && head != null)
             {
-                _tag.transform.position = head.position + Vector3.up * (Role == Role.Bird ? 0.75f : 0.55f);
-                if (cam != null) _tag.transform.rotation = Quaternion.LookRotation(_tag.transform.position - cam.transform.position);
-                string label = PlayerName + (model.muted ? " <size=70%>(muted)</size>" : "");
-                if (_tag.text != label) _tag.text = label;
+                _tagRoot.position = head.position + Vector3.up * (Role == Role.Bird ? 0.75f : 0.55f);
+                if (cam != null) _tagRoot.rotation = Quaternion.LookRotation(_tagRoot.position - cam.transform.position);
+                string label = PlayerName;
+                if (label != _tagText)
+                {
+                    _tagText = label;
+                    _tag.text = label;
+                    _tag.ForceMeshUpdate();
+                    UI.UiTheme.SetPanel(_tagPanel, new Vector2(_tag.preferredWidth + 0.08f, 0.13f), UI.PanelStyle.Sea, 0.018f);
+                }
             }
-            if (_dot != null && _tag != null)
+            if (_mic != null)
             {
                 float level = voice != null && !model.muted ? voice.voiceVolume : 0f;
-                _dot.position = _tag.transform.position + Vector3.up * 0.16f;
-                _dot.localScale = Vector3.one * (level > 0.05f ? 0.06f + level * 0.08f : 0.0001f);
+                bool talking = level > 0.05f;
+                UI.UiTheme.SetIcon(_mic, model.muted ? UI.UiTheme.Icon.MicOff : UI.UiTheme.Icon.Mic);
+                _mic.enabled = talking || model.muted;
+                _dot.localScale = Vector3.one * (0.07f + (talking ? level * 0.05f : 0f));
             }
             if (Participant != null)
             {
@@ -336,25 +346,15 @@ namespace Extinction.Online
 
             if (_tag == null)
             {
-                var tagGo = new GameObject("NameTag");
-                tagGo.transform.SetParent(transform, false);
-                _tag = tagGo.AddComponent<TextMeshPro>();
-                _tag.alignment = TextAlignmentOptions.Center;
-                _tag.fontSize = 1.1f;
-                _tag.fontStyle = FontStyles.Bold;
-                _tag.color = new Color(1f, 0.97f, 0.88f);
-                _tag.outlineWidth = 0.25f;
-                _tag.outlineColor = new Color32(30, 20, 30, 255);
-                _tag.textWrappingMode = TextWrappingModes.NoWrap;
-                _tag.rectTransform.sizeDelta = new Vector2(2f, 0.4f);
-
-                var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                dot.name = "SpeakingDot";
-                Destroy(dot.GetComponent<Collider>());
-                dot.transform.SetParent(transform, false);
-                var r = dot.GetComponent<Renderer>();
-                if (art.eggGlow != null) r.sharedMaterial = art.eggGlow;
-                _dot = dot.transform;
+                // Name tag: pixel text on a small sea-blue frame, a mic icon that lights up while they talk.
+                _tagRoot = new GameObject("NameTag").transform;
+                _tagRoot.SetParent(transform, false);
+                _tagPanel = UI.UiTheme.Panel(_tagRoot, "Frame", new Vector3(0f, 0f, 0.005f), new Vector2(0.5f, 0.13f), UI.PanelStyle.Sea, 0.018f, 0);
+                _tag = UI.UiTheme.Text(_tagRoot, "Name", Vector3.zero, 0.9f, UI.TextKind.Body);
+                _tag.rectTransform.sizeDelta = new Vector2(2f, 0.3f);
+                _tag.sortingOrder = 2;
+                _mic = UI.UiTheme.IconObject(_tagRoot, UI.UiTheme.Icon.Mic, new Vector3(0f, 0.13f, 0f), 0.07f, 3);
+                _dot = _mic.transform;
             }
             ApplyLook();
             Show(Role == Role.Bird && _bird != null ? _bird : _turtle);

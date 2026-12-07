@@ -2,6 +2,7 @@ using Extinction.Economy;
 using Extinction.Game;
 using Extinction.Lobby;
 using TMPro;
+using Extinction.UI;
 using UnityEngine;
 
 namespace Extinction.Cosmetics
@@ -27,6 +28,24 @@ namespace Extinction.Cosmetics
         string _flash;
 
         CosmeticItem Item => CosmeticCatalog.Instance?.Find(itemId);
+
+        SpriteRenderer _tagCard, _seaweedIcon;
+        UiJuice _juice;
+
+        void Awake()
+        {
+            // The price tag as a little sand card with pixel text and a seaweed coin.
+            if (priceTag == null) return;
+            UiTheme.Style(priceTag, TextKind.Ink);
+            priceTag.sortingOrder = 2;
+            var size = priceTag.rectTransform.sizeDelta + new Vector2(0.04f, 0.03f);
+            var glow = UiTheme.Panel(priceTag.transform, "TagGlow", new Vector3(0f, 0f, 0.008f), size + new Vector2(0.04f, 0.04f), PanelStyle.Glow, 0.02f, 0);
+            _tagCard = UiTheme.Panel(priceTag.transform, "TagCard", new Vector3(0f, 0f, 0.004f), size, PanelStyle.Sand, 0.012f, 1);
+            _seaweedIcon = UiTheme.IconObject(priceTag.transform, UiTheme.Icon.Seaweed, new Vector3(-size.x * 0.5f + 0.035f, -0.025f, -0.002f), 0.04f, 3);
+            _juice = gameObject.AddComponent<UiJuice>();
+            _juice.target = display != null ? display : transform;
+            _juice.glowSprite = glow;
+        }
 
         void OnEnable()
         {
@@ -54,6 +73,7 @@ namespace Extinction.Cosmetics
             if (Time.time - _lastPress < cooldown) return;
             _lastPress = Time.time;
             if (tip != null) tip.Haptic();
+            if (_juice != null) _juice.Press();
             var item = Item;
             if (item == null) return;
 
@@ -97,11 +117,15 @@ namespace Extinction.Cosmetics
             var item = Item;
             if (item == null) { priceTag.text = "?"; return; }
             string state;
-            if (Time.time < _flashUntil && !string.IsNullOrEmpty(_flash)) state = $"<color=#c0392b>{_flash}</color>";
-            else if (CosmeticState.IsWearing(item.id)) state = "<color=#2e7d32>WEARING</color>";
-            else if (CosmeticState.Owns(item.id)) state = Seaweed.Infinite ? "<color=#1565c0>FREE</color>" : "<color=#1565c0>OWNED</color>";
-            else state = $"{item.price} <size=70%>seaweed</size>";
+            bool price = false;
+            PanelStyle card = PanelStyle.Sand;
+            if (Time.time < _flashUntil && !string.IsNullOrEmpty(_flash)) { state = _flash.ToUpperInvariant(); card = PanelStyle.Coral; }
+            else if (CosmeticState.IsWearing(item.id)) { state = "WEARING"; card = PanelStyle.Seaweed; }
+            else if (CosmeticState.Owns(item.id)) { state = Seaweed.Infinite ? "FREE" : "OWNED"; card = PanelStyle.Shell; }
+            else { state = $"  {item.price}"; price = true; }
             priceTag.text = $"{item.displayName}\n<size=80%>{state}</size>";
+            if (_tagCard != null) UiTheme.SetPanel(_tagCard, _tagCard.size, card, 0.012f);
+            if (_seaweedIcon != null) _seaweedIcon.enabled = price;
         }
 
         void Update()
