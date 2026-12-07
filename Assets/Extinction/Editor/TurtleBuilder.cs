@@ -27,11 +27,12 @@ namespace Extinction.EditorTools
         /// The head (skull, eyes, smile, and any hat or glasses worn on it) is built at the sizes below and
         /// then scaled up by this, so the turtle has a big cute head. The head pivot stays where the headset is.
         /// </summary>
-        public const float HeadScale = 1.4f;
+        public const float HeadScale = 1.2f; // (was 1.4: a smaller head reads less cute)
         static readonly Vector3 LeftFlipperPos = new Vector3(-0.54f, 0.37f, 0.03f);
 
-        // Head shape (ellipsoid radii), used to put the eyes and smile right on its surface.
-        static readonly Vector3 SkullRadii = new Vector3(0.185f, 0.17f, 0.175f);
+        // Head shape (ellipsoid radii), used to put the eyes and mouth right on its surface. Longer than it is
+        // wide and a little flat on top: a reptile's wedge, not a ball. (No snout: the face stays flat.)
+        static readonly Vector3 SkullRadii = new Vector3(0.165f, 0.145f, 0.19f);
 
         static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
 
@@ -71,13 +72,19 @@ namespace Extinction.EditorTools
             var leftShoulder = Group("LeftShoulder", body, new Vector3(-0.17f, 0.1f, 0.03f));
             var rightShoulder = Group("RightShoulder", body, new Vector3(0.17f, 0.1f, 0.03f));
 
-            // ---- head: a clean round ball, dot eyes on the sides, a small closed smile
+            // ---- head: a weathered wedge, small narrow eyes sunk under heavy brows, a grim line of a mouth
             var head = Group("Head", root.transform, HeadPos);
-            head.localScale = Vector3.one * HeadScale; // big cute head (HeadPos was raised so it still sits on the shoulders)
+            head.localScale = Vector3.one * HeadScale;
             hidden.Add(Part("Skull", head, Blob("Skull", SkullRadii * 2f, 3), skin, Vector3.zero));
             foreach (int side in new[] { -1, 1 })
-                AddEye(head, hidden, side < 0 ? "L" : "R", new Vector3(side, 0.12f, 0.62f));
-            hidden.Add(Part("Smile", head, Cached("Smile", SmileMesh), StyleKit.TurtleMouth, Vector3.zero));
+            {
+                AddEye(head, hidden, side < 0 ? "L" : "R", new Vector3(side, 0.1f, 0.7f));
+                // A heavy bony brow over each eye, sloping down towards the middle: a permanent scowl.
+                Vector3 browAt = OnEllipsoid(Vector3.zero, SkullRadii, new Vector3(side * 0.85f, 0.38f, 0.75f));
+                hidden.Add(Part("Brow_" + (side < 0 ? "L" : "R"), head, Blob("Brow", new Vector3(0.11f, 0.035f, 0.07f), 2), skin,
+                    browAt * 0.97f, Quaternion.Euler(8f, side * -28f, side * 16f)));
+            }
+            hidden.Add(Part("Mouth", head, Cached("Mouth", MouthMesh), StyleKit.TurtleMouth, Vector3.zero));
             var neckTop = Group("NeckTop", head, new Vector3(0f, -0.12f, -0.03f));
 
             // ---- flippers (follow the tracked hands): long flat paddles with rounded ends, held out sideways at rest
@@ -135,36 +142,73 @@ namespace Extinction.EditorTools
             return new Vector3(q.x / (r.x * r.x), q.y / (r.y * r.y), q.z / (r.z * r.z)).normalized;
         }
 
-        /// <summary>A simple plain black dot eye (no shine), sitting on the side of the head.</summary>
+        /// <summary>A small, narrow, plain black eye (no shine), slanted a little, set into the side of the head.</summary>
         static void AddEye(Transform head, List<Renderer> hidden, string s, Vector3 dir)
         {
             Vector3 p = OnEllipsoid(Vector3.zero, SkullRadii, dir);
             Vector3 n = EllipsoidNormal(Vector3.zero, SkullRadii, p);
             var eye = Group("Eye_" + s, head, p - n * 0.006f);
-            eye.localRotation = Quaternion.LookRotation(n, Vector3.up);
-            hidden.Add(Part("Pupil", eye, Blob("Pupil", new Vector3(0.062f, 0.072f, 0.026f), 2), StyleKit.TurtlePupil, Vector3.zero));
+            eye.localRotation = Quaternion.LookRotation(n, Vector3.up) * Quaternion.Euler(0f, 0f, s == "L" ? -14f : 14f);
+            hidden.Add(Part("Pupil", eye, Blob("Pupil", new Vector3(0.05f, 0.026f, 0.022f), 2), StyleKit.TurtlePupil, Vector3.zero));
         }
 
-        /// <summary>A small gentle closed smile: a thin curved line lying on the front of the head.</summary>
-        static Mesh SmileMesh()
+        /// <summary>A wide, hard, slightly down-turned mouth line across the front of the head. No smile.</summary>
+        static Mesh MouthMesh()
         {
             var path = new List<Vector3>();
             const int n = 10;
             for (int i = 0; i <= n; i++)
             {
                 float f = i / (float)n;
-                float x = Mathf.Lerp(-0.05f, 0.05f, f);
-                float y = -0.07f - 0.016f * Mathf.Sin(f * Mathf.PI);
+                float x = Mathf.Lerp(-0.085f, 0.085f, f);
+                float y = -0.07f + 0.012f * Mathf.Sin(f * Mathf.PI) - 0.008f * Mathf.Abs(f - 0.5f) * 2f; // a frown at the corners
                 // Sit on the front of the head at (x, y).
                 float zSkull = SkullRadii.z * Mathf.Sqrt(Mathf.Max(0f, 1f - Sq(x / SkullRadii.x) - Sq(y / SkullRadii.y)));
                 path.Add(new Vector3(x, y, zSkull - 0.001f));
             }
             var radii = new List<float>();
-            for (int i = 0; i <= n; i++) radii.Add(Mathf.Lerp(0.0075f, 0.0055f, Mathf.Abs(i / (float)n - 0.5f) * 2f));
+            for (int i = 0; i <= n; i++) radii.Add(Mathf.Lerp(0.006f, 0.0035f, Mathf.Abs(i / (float)n - 0.5f) * 2f));
             return MeshKit.Tube(path, radii, 6, (i, k) => Color.white);
         }
 
         static float Sq(float v) => v * v;
+
+        /// <summary>Old scars across the shell (u, v start and end), scraped paler than the plates around them.</summary>
+        static readonly (Vector2 from, Vector2 to)[] ShellScars =
+        {
+            (new Vector2(0.22f, 0.78f), new Vector2(0.41f, 0.52f)),
+            (new Vector2(0.27f, 0.74f), new Vector2(0.44f, 0.5f)), // a claw mark: three close parallel gouges
+            (new Vector2(0.32f, 0.71f), new Vector2(0.47f, 0.49f)),
+            (new Vector2(0.62f, 0.35f), new Vector2(0.81f, 0.43f)),
+            (new Vector2(0.55f, 0.86f), new Vector2(0.66f, 0.66f)),
+        };
+
+        /// <summary>
+        /// The shell's vertex colour at (u, v): the plate shade, split into segments (scutes) by dark seams,
+        /// with old pale scars, grime collecting low down and blotchy weathering.
+        /// </summary>
+        static Color ShellColour(Color plate, float u, float v, float b, int band, int plates)
+        {
+            Color col = plate;
+            bool inside = b > 0.2f && b < plates - 0.2f;
+            // Scute seams: each plate row is cut into segments, staggered from row to row like brickwork.
+            float s = u * 7f + (band % 2) * 0.5f;
+            float sf = s - Mathf.Floor(s);
+            if (inside && Mathf.Min(sf, 1f - sf) < 0.045f) col = new Color(0.5f, 0.46f, 0.44f);
+            // Weathering: blotchy dark patches, and dirt that builds up towards the bottom.
+            float blotch = Mathf.PerlinNoise(u * 9f + 17f, v * 9f + 5f);
+            col *= Mathf.Lerp(0.78f, 1f, blotch) * Mathf.Lerp(0.75f, 1f, Mathf.Clamp01(v * 2.2f));
+            // Scars: lighter scraped lines.
+            foreach (var (from, to) in ShellScars)
+            {
+                var p = new Vector2(u, v);
+                var ab = to - from;
+                float t = Mathf.Clamp01(Vector2.Dot(p - from, ab) / ab.sqrMagnitude);
+                if ((from + ab * t - p).magnitude < 0.014f) col = new Color(1.12f, 1.06f, 0.95f);
+            }
+            col.a = 1f;
+            return col;
+        }
 
         /// <summary>
         /// The shell: the back half of a tall oval dome, made of stacked horizontal plates (alternating
@@ -173,7 +217,7 @@ namespace Extinction.EditorTools
         static Mesh ShellMesh() => Cached("Shell", () =>
         {
             const float rx = 0.25f, ry = 0.29f, rz = 0.24f; // a bit wider and taller than the body, so its rim shows around the body from the front
-            const int rows = 64, cols = 40, plates = 5;
+            const int rows = 64, cols = 96, plates = 5; // fine enough for the seams and scars in the vertex colours
             var v = new List<Vector3>();
             var c = new List<Color>();
             var uv = new List<Vector2>();
@@ -195,13 +239,16 @@ namespace Extinction.EditorTools
                 col.a = 1f;
                 for (int j = 0; j <= cols; j++)
                 {
-                    float a = Mathf.Lerp(-0.14f, 1.14f, j / (float)cols) * Mathf.PI; // round the back and curling forward past the sides
+                    float u = j / (float)cols, vv = i / (float)rows;
+                    float a = Mathf.Lerp(-0.14f, 1.14f, u) * Mathf.PI; // round the back and curling forward past the sides
                     float rim = 1f + 0.06f * Mathf.Pow(Mathf.Abs(Mathf.Cos(a)), 6f); // rolled edge where it meets the body
-                    var p = new Vector3(Mathf.Cos(a) * rx * ring * rim * puff, y, -Mathf.Sin(a) * rz * ring * puff);
+                    // Chipped, uneven edges: the outermost rows get bitten into.
+                    float chip = i < 4 || i > rows - 3 ? 1f - 0.07f * Mathf.PerlinNoise(j * 0.9f, i * 0.5f + 3f) : 1f;
+                    var p = new Vector3(Mathf.Cos(a) * rx * ring * rim * puff * chip, y, -Mathf.Sin(a) * rz * ring * puff * chip);
                     v.Add(p);
                     nrm.Add(new Vector3(p.x / (rx * rx), p.y / (ry * ry), p.z / (rz * rz)).normalized);
-                    c.Add(col);
-                    uv.Add(new Vector2(j / (float)cols, i / (float)rows));
+                    c.Add(ShellColour(col, u, vv, b, band, plates));
+                    uv.Add(new Vector2(u, vv));
                 }
             }
             int row = cols + 1;

@@ -142,7 +142,6 @@ namespace Extinction.EditorTools
                 Prop("giant_egg", "Level/EggCluster/Egg_0", 20f, 10f);
                 Prop("giant_egg_cracked", "Level/EggCluster/Egg_1", 60f, 15f);
                 Prop("cosmetics_stand", "Level/CosmeticsStand", 180f, 12f, local: true);
-                Prop("palm_tree", "Level/RimPlants/Palm_0", 0f, 8f);
                 Prop("fern", FirstChild("Level/FloorScatter", "Fern_"), 0f, 30f);
                 Prop("grass_tuft", FirstChild("Level/FloorScatter", "Grass_"), 0f, 30f);
                 Prop("hanging_lip_frond", FirstChild("Level/RimPlants", "LipFrond"), 90f, 15f);

@@ -48,7 +48,8 @@ namespace Extinction.Game
             foreach (var extra in bird.GetComponentsInChildren<BirdLookPart>(true))
             {
                 extra.transform.SetParent(null, false); // out of the way now; Destroy only happens at the end of the frame
-                Object.Destroy(extra.gameObject);
+                if (Application.isPlaying) Object.Destroy(extra.gameObject);
+                else Object.DestroyImmediate(extra.gameObject); // screenshots and builders call this in edit mode
             }
 
             var hiddenInSource = new HashSet<Renderer>(source.hiddenForLocal ?? new Renderer[0]);

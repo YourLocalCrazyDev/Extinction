@@ -2,6 +2,58 @@
 
 Every change to the game, newest first, in plain language.
 
+## 2026-12-07 (more fun, blood, grabbing, birds, gritty look)
+
+Made on Alfies_Dell.
+
+- **BOT MODE on PC.** Playing without a headset is always offline against a full match of bots (7: as a
+  turtle, 6 AI turtles and the AI bird; as the bird, 7 AI turtles). "BOT MODE" shows on the HUD and the
+  lobby computer. Online multiplayer is VR only. PC perks stay: infinite seaweed, everything unlocked.
+- **Updates without closing Unity.** A small editor command bridge lets rebuilds, screenshots and test
+  builds run inside the editor that's already open (see HOW_IT_WORKS, Building and checking).
+
+- **Earn seaweed by playing.** You start with 0 and earn it: +2 for playing a round, +6 for surviving,
+  +8 for winning, +4 per egg you bring home, +3 for reaching the ocean, +3 per turtle you catch as the
+  bird, and a +10 daily bonus on your first round of the day. A seaweed counter sits top right in the
+  HUD and "+N SEAWEED" popups rise when you earn. Shop prices are now 35 to 75 (a few rounds each).
+  Infinite (and nothing banked) in PC mode.
+- **Game feel.** Snappier arm movement (stronger, more predictable flings with a soft speed cap, a brief
+  wall grip), haptics and touch sounds, slow-motion "catch moment" with a flash and a crunch, a
+  "GOT ONE!" banner, shorter rounds (Purge 2:00, Egg Steal 2:30, Escape waves 30 s), quicker intro,
+  countdown and results, and the next vote starts straight after a round.
+- **Special moves.** A or X (VR), E or right mouse (PC). Turtles **tuck** into their shell and roll
+  (can't be caught for 0.6 s, 4 s cooldown). Each bird has its own move (see Birds). A badge bottom left
+  shows the move, its icon and a bar that fills over the cooldown.
+- **Objective arrow.** A pixel compass arrow low in your view points at what to do next (the nearest
+  turtle, an egg, the burrow, the thief, the ocean) with how far it is.
+- **Blood.** Catches and ripped flippers burst into chunky dark-red pixel blood that drips, splats on
+  the ground and fades after a few seconds. BLOOD key on the lobby computer turns it off (remembered);
+  with blood off you get the old dust puffs. Default on.
+- **Grab, carry and throw players.** Grip (VR) or hold G (PC) near someone's body, shell or flipper to
+  pick them up; let go with a swing to throw them (speed capped). The bird can grab turtles, turtles can
+  grab each other. There's no struggling free: you stay held until they let go or throw you, the bird
+  rips or squeezes you, or the round ends. A bird that keeps hold of a turtle for 2.5 s catches it. Online,
+  each player still only moves themselves: the holder says who they hold, and the held player hangs
+  from the holder's hand on their own machine.
+- **Rip off flippers.** As the bird, grab a turtle's flipper and yank your hand away hard (or press F in
+  PC mode) to rip it off, with blood (or a puff). That turtle can't move with that hand for the rest of
+  the round; losing both counts as caught. Synced online.
+- **Unlockable birds.** Five birds, all legless and grim, each with its own model and move. Pick with
+  the BIRD key on the lobby computer; a locked bird shows its price and ENTER buys it with seaweed. All
+  are unlocked in PC mode.
+  - Vulture (free): dive, a fast lunge with a screech that makes nearby AI turtles panic.
+  - Frigatebird (150): glide dash, a long, low, fast glide.
+  - Owl (180): silent (no touch sounds, no screech); night eyes shows every turtle through walls for 3 s.
+  - Gull (200): stun screech, turtles within 6 m can't move for 1 s.
+  - Shrike (240): impale, a quick stab; your next grab in 3 s is an instant catch. The shrike also
+    squeezes a held turtle out in 1.5 s instead of 2.5 s and rips flippers more easily.
+- **Gritty, cohesive look.** One palette and shading for everything: muted, darker earth tones, grime
+  and weathering on every surface, a slight rim light, heavier fog, a hazy sky and a moodier colour grade.
+  Every texture uses the same pixel size. Turtles are less cute: smaller heads, narrow eyes under heavy
+  brows, a hard mouth instead of a smile, olive skin, scuffed and scarred shells split into segments.
+  Still no legs and no snout. The lobby lost its palm trees, and the cracked egg's zigzag line is now a
+  thin, tapering, branching crack.
+
 ## 2026-12-07
 
 - **New look for all the UI.** Our own chunky pixel font, Shell Pixel (drawn pixel by pixel in

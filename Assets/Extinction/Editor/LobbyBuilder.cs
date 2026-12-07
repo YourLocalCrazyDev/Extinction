@@ -247,8 +247,8 @@ namespace Extinction.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = StyleKit.FogColor;
-            RenderSettings.fogStartDistance = 24f;
-            RenderSettings.fogEndDistance = 150f;
+            RenderSettings.fogStartDistance = 12f; // closer, heavier haze (gritty pass)
+            RenderSettings.fogEndDistance = 110f;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
 
             var lighting = new LightingSettings { name = "LobbyLighting", bakedGI = false, realtimeGI = false };
@@ -496,14 +496,7 @@ namespace Extinction.EditorTools
                 float ang = Range(0f, 360f), r = Range(16.4f, 19f);
                 BuildGrassTuft(plants, $"TopGrass_{i}", Outward(ang) * r + Vector3.up * (NestDepth - 0.05f), 1.6f);
             }
-
-            // Palms on the ground above, against the sky.
-            var palmSpots = new (float ang, float r, float h)[] { (20f, 19.5f, 8.5f), (95f, 21f, 7.2f), (150f, 18.8f, 9.2f), (215f, 22f, 7.6f), (300f, 19.8f, 8.8f), (340f, 24f, 7.0f) };
-            for (int i = 0; i < palmSpots.Length; i++)
-            {
-                var (ang, r, h) = palmSpots[i];
-                BuildPalm(plants, $"Palm_{i}", Outward(ang) * r + Vector3.up * (NestDepth - 0.3f), h, 500 + i);
-            }
+            // (No palms on the rim: the lobby is a bare, wind-scoured hollow under the sky.)
         }
 
         public static void BuildPalm(Transform parent, string name, Vector3 basePos, float height, int seed)
@@ -997,22 +990,63 @@ namespace Extinction.EditorTools
             return new Vector3(d.x * size.x * 0.5f * taper, d.y * size.y * 0.5f, d.z * size.z * 0.5f * taper);
         }
 
+        /// <summary>
+        /// A real-looking crack in an egg's shell: one hairline that wanders unevenly around the egg (no
+        /// regular zigzag), thickest in the middle where it split first and tapering to nothing at both ends,
+        /// with two or three thinner branches splitting off it. Sits just proud of the shell.
+        /// </summary>
         static Mesh CrackMesh(Vector3 size, int seed)
         {
             var rng = new Random(seed);
-            var path = new List<Vector3>();
-            float lat = 0.25f + (float)rng.NextDouble() * 0.3f;
-            float lon0 = (float)rng.NextDouble() * Mathf.PI * 2f;
-            const int n = 14;
-            for (int i = 0; i <= n; i++)
+            float Rand(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            Vector3 OnShell(float la, float lo) =>
+                EggSurface(size, new Vector3(Mathf.Cos(la) * Mathf.Sin(lo), Mathf.Sin(la), Mathf.Cos(la) * Mathf.Cos(lo))) * 1.003f;
+
+            // One crack line as a random walk over the shell: mostly sideways, jagged turns of uneven length.
+            (List<Vector3> path, List<float> la, List<float> lo) Walk(float la0, float lo0, float heading, int steps, float step)
             {
-                float lon = lon0 + i * 0.16f;
-                float la = lat + ((i % 2 == 0) ? 0.07f : -0.07f) + (float)(rng.NextDouble() - 0.5) * 0.05f;
-                var d = new Vector3(Mathf.Cos(la) * Mathf.Sin(lon), Mathf.Sin(la), Mathf.Cos(la) * Mathf.Cos(lon));
-                path.Add(EggSurface(size, d) * 1.004f);
+                var path = new List<Vector3>();
+                var las = new List<float>();
+                var los = new List<float>();
+                float la = la0, lo = lo0;
+                for (int i = 0; i <= steps; i++)
+                {
+                    path.Add(OnShell(la, lo));
+                    las.Add(la); los.Add(lo);
+                    heading += Rand(-0.9f, 0.9f) * (rng.NextDouble() < 0.3 ? 1.6f : 0.6f); // sharp kinks now and then
+                    heading = Mathf.Clamp(heading, -1.1f, 1.1f);                              // keep going round, not up
+                    float s = step * Rand(0.5f, 1.4f);
+                    lo += Mathf.Cos(heading) * s;
+                    la = Mathf.Clamp(la + Mathf.Sin(heading) * s * 0.7f, -0.2f, 0.95f);
+                }
+                return (path, las, los);
             }
-            var radii = Enumerable.Repeat(0.035f, path.Count).ToList();
-            return MeshKit.Tube(path, radii, 5, (i, s) => Color.white, true, true);
+
+            List<float> Taper(int count, float max, bool bothEnds)
+            {
+                var r = new List<float>();
+                for (int i = 0; i < count; i++)
+                {
+                    float f = i / (float)(count - 1);
+                    float shape = bothEnds ? Mathf.Sin(f * Mathf.PI) : 1f - f; // middle-thick, or thinning from the root
+                    r.Add(Mathf.Max(0.0015f, max * Mathf.Pow(Mathf.Max(0f, shape), 0.7f))); // Sin(PI) is a hair below 0, and Pow of a negative is NaN
+                }
+                return r;
+            }
+
+            var parts = new List<(Mesh, Matrix4x4)>();
+            var main = Walk(Rand(0.2f, 0.55f), Rand(0f, Mathf.PI * 2f), Rand(-0.4f, 0.4f), 16, 0.11f);
+            parts.Add((MeshKit.Tube(main.path, Taper(main.path.Count, 0.013f, true), 4, (i, s) => Color.white, true, true), Matrix4x4.identity));
+
+            int branches = 2 + rng.Next(2);
+            for (int b = 0; b < branches; b++)
+            {
+                int from = 3 + rng.Next(main.path.Count - 6);
+                float heading = (rng.NextDouble() < 0.5 ? 1f : -1f) * Rand(0.6f, 1.1f);
+                var branch = Walk(main.la[from], main.lo[from], heading, 4 + rng.Next(4), 0.07f);
+                parts.Add((MeshKit.Tube(branch.path, Taper(branch.path.Count, 0.008f, false), 4, (i, s) => Color.white, true, true), Matrix4x4.identity));
+            }
+            return MeshKit.Combine(parts);
         }
 
         static void BuildEggs(Transform level)

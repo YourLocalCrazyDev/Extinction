@@ -20,11 +20,12 @@ namespace Extinction.EditorTools
         public const string MaterialFolder = ArtFolder + "/Materials";
         const int Size = 32;
 
-        public static readonly Color SkyTop = new Color(0.36f, 0.58f, 0.92f);
-        public static readonly Color SkyMid = new Color(0.62f, 0.77f, 0.96f);
-        public static readonly Color SkyHorizon = new Color(0.99f, 0.80f, 0.62f);
-        public static readonly Color FogColor = new Color(0.96f, 0.82f, 0.68f);
-        public static readonly Color SunColor = new Color(1f, 0.84f, 0.64f);
+        // Gritty pass: a hazy, washed-out sky and dusty, heavier light (was a bright postcard blue and peach).
+        public static readonly Color SkyTop = new Color(0.30f, 0.38f, 0.48f);
+        public static readonly Color SkyMid = new Color(0.52f, 0.57f, 0.62f);
+        public static readonly Color SkyHorizon = new Color(0.74f, 0.64f, 0.53f);
+        public static readonly Color FogColor = new Color(0.62f, 0.57f, 0.50f);
+        public static readonly Color SunColor = new Color(0.92f, 0.80f, 0.64f);
 
         public static Material Sand, WetSand, Rock, Wood, Driftwood, Bark, Leaf, Grass, Water, Rope,
             SignPaint, CrtCase, CrtScreen, Keycap, KeyAction, KeyDanger, KeyMode, Metal, AntennaBall, RedLight, Backdrop, MushroomCap, MushroomStem, LanternGlow, Firefly, Pebble,
@@ -43,10 +44,10 @@ namespace Extinction.EditorTools
 
         public static readonly (string name, Color color)[] ShellPalette =
         {
-            ("Sand", new Color(0.86f, 0.72f, 0.50f)),
-            ("Moss", new Color(0.55f, 0.66f, 0.40f)),
-            ("Coral", new Color(0.90f, 0.55f, 0.45f)),
-            ("Sky", new Color(0.52f, 0.70f, 0.82f)),
+            ("Sand", new Color(0.62f, 0.53f, 0.40f)), // muted, dirty earth tones (gritty pass)
+            ("Moss", new Color(0.40f, 0.46f, 0.31f)),
+            ("Coral", new Color(0.60f, 0.38f, 0.31f)),
+            ("Sky", new Color(0.38f, 0.46f, 0.50f)),
         };
 
         static Shader _toon;
@@ -124,6 +125,26 @@ namespace Extinction.EditorTools
             importer.sRGBTexture = true;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>
+        /// Ragged feathers in any colours (the unlockable birds): the same streaky strands, gaps, torn tips
+        /// and glints as the vulture's, in its own palette, with blotchy grime so nothing looks freshly washed.
+        /// </summary>
+        public static Texture2D FeatherTexture(string name, int seed, Color dark, Color light, Color tipColor, Color glint)
+        {
+            Color gap = dark * 0.6f; gap.a = 1f;
+            return Paint(name, seed, (x, y, r) =>
+            {
+                int strand = (x + (int)(Noise(x, y, 0.2f, 8f) * 3f)) / 3;
+                Color c = Color.Lerp(dark, light, Noise(strand * 5, y, 0.09f, 4f));
+                if ((x + (int)(Noise(x, y, 0.3f, 2f) * 4f)) % 3 == 0) c = gap;
+                if ((y + strand * 7) % 10 == 0) c = tipColor;
+                if (r.NextDouble() < 0.05) c = glint;
+                if (Noise(x, y, 0.05f, 11f) > 0.72f) c = Color.Lerp(c, dark * 0.5f, 0.5f);
+                c.a = 1f;
+                return c;
+            });
         }
 
         static float Noise(int x, int y, float scale, float seed) =>
@@ -355,10 +376,10 @@ namespace Extinction.EditorTools
             Backdrop = Toon("Backdrop", null, new Color(0.93f, 0.90f, 0.86f), rim: 0f);
 
             TurtleSkin = Toon("TurtleSkin", _skinTex, Color.white, rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f), mapping: Mapping.Object, density: 5f);
-            // Same green as the average of the scaly skin texture, so stretchy limbs match the head and body.
-            TurtleSkinPlain = Toon("TurtleSkinPlain", null, Hex("#72b56a"), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
-            // Pale cream-yellow, nudged cool with a little glow so the warm sun does not turn it peach.
-            TurtleBelly = Toon("TurtleBelly", null, new Color(0.9f, 0.95f, 0.72f), rim: 0.15f, emission: new Color(0.1f, 0.1f, 0.06f), shade: new Color(0.75f, 0.8f, 0.7f));
+            // A weathered olive (was a bright cartoon green), the same everywhere so stretchy limbs match the head and body.
+            TurtleSkinPlain = Toon("TurtleSkinPlain", null, Hex("#5b6646"), rim: 0.3f, rimColor: new Color(1f, 0.95f, 0.8f));
+            // A dirty, scuffed pale khaki plate (no glow any more).
+            TurtleBelly = Toon("TurtleBelly", null, new Color(0.62f, 0.60f, 0.47f), rim: 0.15f);
             TurtleShellUnder = Toon("TurtleShellUnder", null, new Color(0.30f, 0.27f, 0.20f), rim: 0f);
             // Slightly cool white with a touch of glow, so the warm sun and sand bounce do not turn it peach.
             TurtleEye = Toon("TurtleEyeWhite", null, new Color(0.9f, 0.95f, 1f), rim: 0f, gloss: 0.4f,
@@ -411,6 +432,11 @@ namespace Extinction.EditorTools
 
         public enum Mapping { MeshUV = 0, World = 1, Object = 2 }
 
+        /// <summary>Texture tiles per metre for every triplanar material: 32 px textures, so 32 px per metre.</summary>
+        public const float TexelDensity = 1f;
+        /// <summary>The one shadow tint every material shares: a dark, cool, dusty grey-violet.</summary>
+        static readonly Color ShadowTint = new Color(0.42f, 0.40f, 0.48f);
+
         public static Material Toon(string name, Texture2D tex, Color color, bool vertexColor = false, float rim = 0.25f,
             Color? rimColor = null, float gloss = 0f, Color? emission = null, Color? shade = null,
             Mapping mapping = Mapping.World, float density = 1f)
@@ -426,17 +452,22 @@ namespace Extinction.EditorTools
             mat.SetTexture("_BaseMap", tex);
             mat.SetTextureScale("_BaseMap", Vector2.one);
             mat.SetFloat("_Tri", (float)mapping);
-            mat.SetFloat("_TriDensity", density);
+            // One texel density for everything (the cohesive look): every 32 px texture covers the same
+            // real-world size, so a pixel on a pebble is the same size as a pixel on a cliff. The per-material
+            // density argument is kept for reference but no longer used.
+            mat.SetFloat("_TriDensity", TexelDensity);
             foreach (var kw in new[] { "_TRI_MESHUV", "_TRI_WORLD", "_TRI_OBJECT" })
                 mat.DisableKeyword(kw);
             mat.EnableKeyword(mapping == Mapping.World ? "_TRI_WORLD" : mapping == Mapping.Object ? "_TRI_OBJECT" : "_TRI_MESHUV");
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_UseVertexColor", vertexColor ? 1f : 0f);
-            mat.SetFloat("_RimStrength", rim);
-            mat.SetColor("_RimColor", rimColor ?? new Color(1f, 0.88f, 0.72f));
-            mat.SetFloat("_Gloss", gloss);
+            // Shared shading for every material: only a slight rim light (in a dusty warm grey), less shine,
+            // and one cool, dark, desaturated shadow tint, so everything sits in the same light.
+            mat.SetFloat("_RimStrength", Mathf.Min(rim * 0.55f, 0.25f));
+            mat.SetColor("_RimColor", Color.Lerp(rimColor ?? new Color(1f, 0.88f, 0.72f), new Color(0.78f, 0.72f, 0.64f), 0.5f));
+            mat.SetFloat("_Gloss", gloss * 0.6f);
             mat.SetColor("_EmissionColor", emission ?? Color.black);
-            mat.SetColor("_ShadeColor", shade ?? new Color(0.62f, 0.55f, 0.85f));
+            mat.SetColor("_ShadeColor", Color.Lerp(shade ?? ShadowTint, ShadowTint, 0.7f));
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -522,7 +553,7 @@ namespace Extinction.EditorTools
             AssetDatabase.CreateAsset(profile, path);
 
             var bloom = Add<Bloom>(profile);
-            bloom.intensity.Override(0.45f);
+            bloom.intensity.Override(0.35f);
             bloom.threshold.Override(1.0f);
             bloom.scatter.Override(0.6f);
             bloom.tint.Override(new Color(1f, 0.9f, 0.78f));
@@ -531,15 +562,16 @@ namespace Extinction.EditorTools
             tone.mode.Override(TonemappingMode.Neutral);
 
             var grade = Add<ColorAdjustments>(profile);
-            grade.postExposure.Override(0.15f);
-            grade.contrast.Override(8f);
-            grade.saturation.Override(14f);
-            grade.colorFilter.Override(new Color(1f, 0.96f, 0.90f));
+            // Moody grade: a little darker, harder contrast, colours drained towards earth tones.
+            grade.postExposure.Override(-0.2f);
+            grade.contrast.Override(18f);
+            grade.saturation.Override(-22f);
+            grade.colorFilter.Override(new Color(0.95f, 0.91f, 0.84f));
 
             var vignette = Add<Vignette>(profile);
-            vignette.intensity.Override(0.2f);
+            vignette.intensity.Override(0.34f);
             vignette.smoothness.Override(0.45f);
-            vignette.color.Override(new Color(0.25f, 0.12f, 0.08f));
+            vignette.color.Override(new Color(0.08f, 0.05f, 0.04f));
 
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();

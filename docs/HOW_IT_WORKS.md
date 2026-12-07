@@ -10,6 +10,13 @@ something looks you change its builder script and rebuild (menu **Extinction**).
   the display turtles in the lobby, the pieces a caught turtle pops into) is a head, a body/torso and
   arms only, like Gorilla Tag. The turtle's body sits on the ground; the bird's long body ends in a hem
   of hanging feathers. Don't add legs, feet or talons to anything new.
+- **No snout on the turtle.** Its face stays flat.
+- **Gritty, one look.** Muted, darker earth tones, grime, a slight rim light, fog. Every material goes
+  through `StyleKit.Toon` (one texel density, one shadow tint, toned-down rim and gloss) and the toon
+  shader's `Grit` step (desaturate, darken, pixel grime), so new things match automatically.
+- **Blood is stylized and optional.** Chunky dark-red pixel bits and splats that fade (`Gore`), never
+  realistic. The BLOOD key turns it off (dust puffs instead); anything new that bleeds must go through
+  `Gore.Burst`/`Gore.Splat` so the switch works.
 - All code and art are original and generated from code.
 
 ## Folders
@@ -37,13 +44,20 @@ touches a surface and you push, your body moves the other way, and flinging off 
 You can climb anything with a collider. The bird gets longer reach and a bigger jump
 (`PlayerRole` sets these when your role changes).
 
-## PC test mode
+## PC test mode = BOT MODE
 
 `DesktopRig` (Player) switches on by itself when no headset is running (or with
-**Extinction > Play In PC Mode**, or the `-desktop` flag in a build): mouse look, WASD, Shift to
+**Extinction > Play In PC Mode**, or the `-desktop` flag in a build). **PC mode is BOT MODE**: always
+offline, and every round fills up with bots, 7 by default (`GameModeManager.botModeBots`): as a turtle
+you get 6 AI turtles and the AI bird, as the bird 7 AI turtles. `GameModeManager.BotMode` says when
+it's on; "BOT MODE" shows on the HUD (`BotModeTag`) and on the lobby computer, and online is refused
+(`OnlinePlay.PcBlocked`, "BOT MODE: online is VR only"). Multiplayer is for VR. The `-onlinetest` flag
+lets a PC build go online anyway, for testing with two copies.
+Controls: mouse look, WASD, Shift to
 run, Space to jump (the bird glides if you hold it), left click to poke / catch / grab. B / T / R
-pick your next role (bird / turtle / random). Backspace goes back to the lobby. Seaweed is
-infinite in PC mode.
+pick your next role (bird / turtle / random). E (or right mouse) is your special move; hold G to grab
+and carry someone, let go to throw; F rips a held flipper (bird). Being held, you can't get free.
+Backspace goes back to the lobby. Seaweed is infinite and every bird is unlocked in PC mode.
 
 ## The avatar (turtle and bird)
 
@@ -52,10 +66,15 @@ hands on the controllers and stretches the neck and arms between them each frame
 float apart. Both the turtle and the bird use it. You only see your own hands/arms; the rest of
 your body just casts a shadow.
 
-- `TurtleBuilder` (Editor) makes the turtle prefab: no legs, round head, dot eyes, smile, cream
-  belly, banded shell in 4 colours whose rim shows round the body from the front.
-- `BirdBuilder` (Editor) makes the bird prefab: ragged black feathers, long neck, hooked beak,
-  4 glowing eyes, clawed wing-hands, and no legs: its long body ends in hanging tattered feathers.
+- `TurtleBuilder` (Editor) makes the turtle prefab: no legs, no snout, a weathered wedge of a head,
+  small narrow eyes under heavy brows, a hard mouth, olive skin, a dirty khaki belly, and a banded
+  shell in 4 muted colours, split into segments with seams, scars, chips and grime (vertex colours),
+  whose rim shows round the body from the front.
+- `BirdBuilder` (Editor) makes all five birds from one skeleton (same part names and layout), each
+  with no legs: its long body ends in hanging tattered feathers. The vulture goes to
+  `Art/Bird/BirdAvatar.prefab` (scenes, AI); all five go to `Resources/Birds/Bird_<Kind>.prefab`.
+  `BirdLook.Apply` re-skins a bird in a scene as another kind at runtime by copying each part's mesh,
+  materials and pose (adding or hiding parts that differ), so the rig never has to be rebuilt.
 
 ## The lobby
 
@@ -66,15 +85,15 @@ the floor (`ModeHole`) start a game mode when you drop in (`GameSession.StartMod
 ## Game modes
 
 `GameSession` remembers the chosen mode, forced role and last result between scenes.
-`GameModeManager` runs a round: decides roles, spawns the AI, role reveal (3 s), countdown (5 s),
-play, result (+ seaweed via `Seaweed.AwardRound`), then back to the lobby. Each mode is a small
+`GameModeManager` runs a round: decides roles, spawns the AI, role reveal (2.5 s), countdown (3 s),
+play, result (5 s, + seaweed via `Seaweed.AwardRound`), then the next vote. Each mode is a small
 subclass with its own rules:
 
-- `PurgeMode`: 3:00 timer; turtles win if anyone survives it, the bird wins by catching them all.
-- `EggStealMode`: 3 `StealEgg`s in 3 nests; carry them to the home burrow within 4:00. Walking into
+- `PurgeMode`: 2:00 timer; turtles win if anyone survives it, the bird wins by catching them all.
+- `EggStealMode`: 3 `StealEgg`s in 3 nests; carry them to the home burrow within 2:30. Walking into
   an egg (or touching/clicking it) picks it up; carriers are slower; a caught carrier drops it and it
   goes home after 10 s.
-- `EscapeMode`: 3 waves. Turtles wait in the nest (safe) until the horn, then run for the sea;
+- `EscapeMode`: 3 waves of 30 s. Turtles wait in the nest (safe) until the horn, then run for the sea;
   reaching the water makes you safe for that wave; anyone still on the sand at the end of a wave is out.
 
 `Participant` is anyone in the round (you, AI, and later network players): role, caught, safe,
@@ -85,8 +104,39 @@ spectator ghost when caught. `Hud` shows the big messages and the status line in
 
 As the bird you catch a turtle by touching it with a wing-hand (VR) or clicking it within reach
 (PC); `CatchTarget` sits on each turtle. `GameModeManager.Catch` marks it caught, `Dismember.Pop`
-bursts it into its pieces (head, shell, body, arms; no legs) with dust and a pop, and an AI turtle comes back
-as a `GhostTurtle`. Sounds are made in code by `Sfx` (no audio files).
+bursts it into its pieces (head, shell, body, arms; no legs) with blood (`Gore`) or dust and a pop, and an AI turtle comes back
+as a `GhostTurtle`. `Feedback.CatchMoment` adds the slow-motion beat, flash and crunch. Sounds are made in code by `Sfx` (no audio files).
+
+## Special moves, grabbing, ripping, birds
+
+- **Special move** (`PlayerAbility`, added to the rig by `PlayerRole`): one button, A/X in VR, E or
+  right mouse in PC mode. Turtle: tuck (protected 0.6 s, short roll). Bird: depends on the bird
+  (`BirdKinds`: name, price, move, cooldown, rip strength, fast squeeze, silent). `AbilityBadge` (AbilityHud.cs)
+  shows it bottom left with a cooldown bar; `NightEyes` draws the owl's markers on the HUD.
+  Online, `NetPlayer.abilitySeq` tells everyone; the gull's screech stuns nearby players on their own
+  machines (`PlayerRole.Stun`).
+- **Grab, carry, throw** (`PlayerGrab`): grip in VR (per hand), hold G in PC mode. Grab points are a
+  target's body and both flippers. AI targets are hung from your hand and thrown with `ThrownCreature`;
+  no one can struggle free. A bird that holds on for `BirdSqueezeSeconds` (2.5 s; the shrike 1.5 s, or at
+  once after its impale) catches the turtle. Players: the holder writes `grabTarget`/`grabHand` on their own
+  `NetPlayer`; the held player's machine sees it (`IOnlineService.HeldBy`) and moves its own rig to the
+  holder's synced hand (`PlayerRole.SetHeld`/`MoveBy`). Letting go bumps `throwSeq` with a capped
+  velocity (9 m/s), which also clears the grab. Held players stay held until then or the round ends.
+- **Ripping flippers** (`ArmRip`): a bird holding a flipper that pulls its hand more than the bird's
+  `ripPull` away rips it off (F in PC mode). `ArmRip.Apply` throws the flipper (`Dismember.FlyOff`),
+  hides it, bleeds and, for the local player, takes that hand's movement away
+  (`ArmLocomotion.SetHandLost`). Both gone = caught. Online, the bird sends `ripSeq` to the victim, who
+  applies it and publishes `armsLost` so everyone hides the right flippers. A new round restores them.
+- **Birds** are unlocked with seaweed (`BirdKinds.Buy`, saved in PlayerPrefs) on the lobby computer
+  (BIRD cycles, ENTER buys a locked one). `PlayerRole.SetRole` re-skins your bird with `BirdLook`;
+  `NetPlayer` syncs `birdKind` so others see the right bird.
+
+## Seaweed
+
+`Seaweed` (Economy) holds your balance (starts at 0, saved). `Award(amount, reason)` raises `Awarded`
+for the HUD popups; `AwardRound` pays +2 for playing, +6 survived, +8 won; modes pay for eggs (+4), the
+ocean (+3) and catches (+3), and the first round of the day adds +10. Shop items cost 35 to 75, birds 150
+to 240. In PC mode it's infinite and nothing is banked.
 
 ## AI
 
@@ -147,6 +197,9 @@ combined where possible for Quest.
   A bird's catch on someone else is sent to them; they pop and everyone sees it. Carried eggs are
   shared. When a player's round ends the host shows results, then the room goes back to the lobby
   (quick play rooms start the next vote).
+- **Nobody moves anyone else.** Grabs, throws, rips and abilities are fields and counters on
+  each player's own `NetPlayer` (properties 15 to 26); the affected player's machine reacts to them. See
+  "Special moves, grabbing, ripping, birds".
 - **Voice.** Normcore's RealtimeAvatarVoice, made 3D (louder close up, silent past about 22 m).
   Mute: computer MUTE key, or M in PC mode (remembered).
 - **Prefabs.** Built by Extinction > Build Network Prefabs (also part of Build Everything).
@@ -158,4 +211,10 @@ combined where possible for Quest.
 - **Extinction > Play Test All Modes**: plays every mode as a turtle and as the bird at 4x speed
   in PC mode and logs `[PlayTest]` lines (state, clock, AI moving, catches, eggs).
 - From the command line: `Unity.exe -batchmode -projectPath <project> -executeMethod
-  Extinction.EditorTools.MapBuilder.BatchBuildAll -quit`.
+  Extinction.EditorTools.MapBuilder.BatchBuildAll -quit` (only when the editor is closed).
+- **With the editor open** (the normal way: nobody has to close Unity): `CommandBridge` (Editor) checks
+  `Library/ExtinctionCommands/cmd.txt` every 2 seconds. Write one command per line (`refresh`,
+  `menu Extinction/Build Everything`, `method Some.Type.StaticMethod`, `build-player D:/path/Game.exe`);
+  the open editor runs them and appends OK/FAILED, the time taken and any warnings/errors to
+  `result.txt` next to it. It waits while you're in Play mode, while scripts compile, or while a scene
+  has unsaved changes, and reopens the scene you had open afterwards. `Library` is git-ignored.
