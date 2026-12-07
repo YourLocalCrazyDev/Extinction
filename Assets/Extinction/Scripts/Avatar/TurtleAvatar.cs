@@ -5,7 +5,7 @@ namespace Extinction.Characters
 {
     /// <summary>
     /// The turtle body. The head follows the headset, the flippers follow the hands, and the body
-    /// (shell, belly, legs) hangs below the head, turning to face where the head looks.
+    /// (shell, belly; no legs) hangs below the head, turning to face where the head looks.
     /// The neck and the arms are stretchy limbs re-fitted every frame between their anchors, so
     /// nothing floats apart however the player moves.
     /// The local player only sees their own arms and flippers (everything else still casts shadows).

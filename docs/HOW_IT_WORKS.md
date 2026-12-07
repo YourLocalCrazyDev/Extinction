@@ -4,6 +4,14 @@ An overview of the game's systems and where their code lives. Everything visual 
 textures, materials, scenes) is **generated from code** by the editor tools, so to change how
 something looks you change its builder script and rebuild (menu **Extinction**).
 
+## Design rules
+
+- **No legs on any character, ever.** Every character (the turtle, the bird, AI turtles, ghosts,
+  the display turtles in the lobby, the pieces a caught turtle pops into) is a head, a body/torso and
+  arms only, like Gorilla Tag. The turtle's body sits on the ground; the bird's long body ends in a hem
+  of hanging feathers. Don't add legs, feet or talons to anything new.
+- All code and art are original and generated from code.
+
 ## Folders
 
 | Folder | What's in it |
@@ -47,7 +55,7 @@ your body just casts a shadow.
 - `TurtleBuilder` (Editor) makes the turtle prefab: no legs, round head, dot eyes, smile, cream
   belly, banded shell in 4 colours whose rim shows round the body from the front.
 - `BirdBuilder` (Editor) makes the bird prefab: ragged black feathers, long neck, hooked beak,
-  4 glowing eyes, clawed wing-hands, skinny talon legs.
+  4 glowing eyes, clawed wing-hands, and no legs: its long body ends in hanging tattered feathers.
 
 ## The lobby
 
@@ -77,7 +85,7 @@ spectator ghost when caught. `Hud` shows the big messages and the status line in
 
 As the bird you catch a turtle by touching it with a wing-hand (VR) or clicking it within reach
 (PC); `CatchTarget` sits on each turtle. `GameModeManager.Catch` marks it caught, `Dismember.Pop`
-bursts it into its pieces (head, shell, body, arms) with dust and a pop, and an AI turtle comes back
+bursts it into its pieces (head, shell, body, arms; no legs) with dust and a pop, and an AI turtle comes back
 as a `GhostTurtle`. Sounds are made in code by `Sfx` (no audio files).
 
 ## AI

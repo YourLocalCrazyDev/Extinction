@@ -4,6 +4,11 @@ Every change to the game, newest first, in plain language.
 
 ## 2026-12-07
 
+- **No legs on any character (design rule).** The bird lost its legs and talons: its body is longer
+  and ends in a hem of long tattered feathers that hangs about 0.3 m above the ground, so it drifts
+  like a ragged cloak. Its head is still at the same height, so VR feels the same. The pop-apart no
+  longer has leg pieces. The rule is written in HOW_IT_WORKS.md.
+
 - **Unity version.** The project now opens with Unity 6000.3.3f1, the version installed on Nates-PC
   (it was made with 6000.3.30f1). It opened and compiled with no errors. Unity picked slightly
   older versions of two helper packages (Burst, Collections) that come with 6000.3.3f1.

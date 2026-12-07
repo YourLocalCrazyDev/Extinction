@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Extinction.Game
 {
     /// <summary>
-    /// Cartoon pop when a turtle is caught: it bursts into its parts (head, shell, body, arms, legs),
+    /// Cartoon pop when a turtle is caught: it bursts into its parts (head, shell, body, arms; characters have no legs),
     /// which bounce around as physics bits with a puff of pixel dust and a squeaky pop, then shrink
     /// away after a few seconds. No blood, nothing gory.
     /// </summary>
@@ -19,8 +19,6 @@ namespace Extinction.Game
             ("Body", new[] { "Torso", "BellyPlate", "Tail" }),
             ("LeftArm", new[] { "LeftArm", "LeftFlipper" }),
             ("RightArm", new[] { "RightArm", "RightFlipper" }),
-            ("LeftLeg", new[] { "Leg_L", "Foot_L" }),
-            ("RightLeg", new[] { "Leg_R", "Foot_R" }),
         };
 
         /// <summary>Pops the avatar apart and hides the original. Returns the parts root.</summary>

@@ -1007,7 +1007,7 @@ namespace Extinction.EditorTools
                 ScreenshotTaker.ModelShot("bird_side", bird, 90f, 6f, 0.95f);
                 ScreenshotTaker.ModelShot("bird_back", bird, 180f, 12f, 0.95f);
                 ScreenshotTaker.ModelShot("bird_head_closeup", bird, 30f, 4f, 1f, bird.transform.Find("Head").position + new Vector3(0f, -0.02f, 0.12f), 0.42f);
-                ScreenshotTaker.ModelShot("bird_talons_closeup", bird, 25f, 18f, 1f, bird.transform.position + new Vector3(0.12f, 0.1f, 0.05f), 0.4f);
+                ScreenshotTaker.ModelShot("bird_hem_no_legs", bird, 25f, 8f, 1f, bird.transform.position + new Vector3(0f, 0.7f, 0f), 0.9f);
                 // Bird next to a turtle, for scale.
                 var turtle = Object.Instantiate(art.turtlePrefab, bird.transform.position + new Vector3(0.9f, 0f, 0.5f), Quaternion.Euler(0f, -30f, 0f));
                 turtle.GetComponent<TurtleAvatar>().SetShellVariant(2);
@@ -1125,5 +1125,26 @@ namespace Extinction.EditorTools
         /// Unity.exe -batchmode -projectPath ... -executeMethod Extinction.EditorTools.MapBuilder.BatchBuildAll -quit
         /// </summary>
         public static void BatchBuildAll() => BuildAllTools.BuildEverything();
+
+        /// <summary>
+        /// Lighter rebuild for a bird-only change: the look, the bird prefab, then the model, lobby and map
+        /// screenshots (the maps and lobby use the prefab, so they don't need rebuilding).
+        /// Batch: -executeMethod Extinction.EditorTools.MapBuilder.BatchRebuildBirdAndShots -quit
+        /// </summary>
+        public static void BatchRebuildBirdAndShots()
+        {
+            StyleKit.BuildAll();
+            BirdBuilder.Build();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Debug.LogWarning("[Extinction] No graphics device: skipping screenshots.");
+                return;
+            }
+            ScreenshotTaker.TakeAll();
+            TakeGameShots();
+            EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
+        }
     }
 }

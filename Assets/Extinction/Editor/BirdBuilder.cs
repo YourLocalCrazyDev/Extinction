@@ -10,8 +10,9 @@ namespace Extinction.EditorTools
     /// <summary>
     /// Builds the bird: a tall, thin, hunched thing covered in ragged near-black feathers with a faint
     /// oily blue sheen, a too-long neck, a small head with a long hooked pale beak and four small pale
-    /// glowing eyes, long gangly wing-arms ending in bony clawed fingers with a fringe of torn feathers,
-    /// and skinny backward-bending legs with talons. Same toon/pixel look as the turtle.
+    /// glowing eyes, and long gangly wing-arms ending in bony clawed fingers with a fringe of torn feathers.
+    /// NO LEGS (design rule for every character): a long ragged body that ends in hanging tattered
+    /// feathers, so it drifts along like a cloak. Same toon/pixel look as the turtle.
     /// It uses the same TurtleAvatar rig (head, body, two hands, stretchy neck and arms), so the player
     /// rig, the AI and the PC mode drive it exactly like the turtle.
     /// Menu: Extinction/Build Bird. Output: Assets/Extinction/Art/Bird/BirdAvatar.prefab
@@ -21,11 +22,12 @@ namespace Extinction.EditorTools
         public const string Folder = StyleKit.ArtFolder + "/Bird";
         public const string PrefabPath = Folder + "/BirdAvatar.prefab";
 
-        // Layout (metres, root = feet, +Z forward). About 2.4 m tall to the top of the head.
-        public static readonly Vector3 BodyPos = new Vector3(0f, 1.38f, -0.06f);
+        // Layout (metres, root = ground, +Z forward). About 2.4 m tall to the top of the head; the body
+        // hangs under the head (no legs) with its feather hem about 0.3 m off the ground.
+        public static readonly Vector3 BodyPos = new Vector3(0f, 1.3f, -0.06f);
         public static readonly Vector3 HeadPos = new Vector3(0f, 2.22f, 0.34f);
         static readonly Vector3 LeftHandPos = new Vector3(-0.6f, 0.98f, 0.16f);
-        static readonly Vector3 TorsoSize = new Vector3(0.44f, 0.72f, 0.46f);
+        static readonly Vector3 TorsoSize = new Vector3(0.46f, 0.95f, 0.48f);
         static readonly Vector3 SkullRadii = new Vector3(0.1f, 0.1f, 0.13f);
 
         static readonly Color FeatherBase = new Color(0.92f, 0.92f, 0.95f);
@@ -54,25 +56,17 @@ namespace Extinction.EditorTools
             var avatar = root.AddComponent<TurtleAvatar>();
             var hidden = new List<Renderer>();
 
-            // ---- body: hunched, narrow, ragged; thighs and legs hang from it so they move together
+            // ---- body: hunched, long and ragged, ending in a hem of hanging tattered feathers (no legs)
             var body = Group("Body", root.transform, BodyPos);
             var torsoTilt = Quaternion.Euler(18f, 0f, 0f); // hunched forward
             hidden.Add(Part("Torso", body, Cached("Torso", () => MeshKit.Blob(TorsoSize, new Color(0.85f, 0.85f, 0.9f), 3)),
                 StyleKit.BirdFeather, Vector3.zero, torsoTilt));
             hidden.Add(Part("TorsoFeathers", body, Cached("TorsoFeathers", TorsoFeathers), StyleKit.BirdFeather, Vector3.zero, torsoTilt));
-            hidden.Add(Part("Tail", body, Cached("Tail", TailFeathers), StyleKit.BirdFeather, new Vector3(0f, -0.22f, -0.2f)));
-            hidden.Add(Part("Ruff", body, Cached("Ruff", Ruff), StyleKit.BirdFeather, new Vector3(0f, 0.3f, 0.1f)));
-            foreach (int side in new[] { -1, 1 })
-            {
-                string s = side < 0 ? "L" : "R";
-                var leg = Group("Leg_" + s, body, new Vector3(0.12f * side, -0.3f, -0.02f));
-                hidden.Add(Part("Thigh", leg, Cached("Thigh", Thigh), StyleKit.BirdFeather, Vector3.zero));
-                hidden.Add(Part("Shin", leg, Cached("Shin", Shin), StyleKit.BirdTalon, Vector3.zero));
-                hidden.Add(Part("Foot", leg, Cached("Foot", Foot), StyleKit.BirdTalon, Vector3.zero));
-            }
-            var neckBase = Group("NeckBase", body, new Vector3(0f, 0.28f, 0.13f));
-            var leftShoulder = Group("LeftShoulder", body, new Vector3(-0.2f, 0.2f, 0.06f));
-            var rightShoulder = Group("RightShoulder", body, new Vector3(0.2f, 0.2f, 0.06f));
+            hidden.Add(Part("Tail", body, Cached("Tail", TailFeathers), StyleKit.BirdFeather, new Vector3(0f, -0.3f, -0.2f)));
+            hidden.Add(Part("Ruff", body, Cached("Ruff", Ruff), StyleKit.BirdFeather, new Vector3(0f, 0.4f, 0.12f)));
+            var neckBase = Group("NeckBase", body, new Vector3(0f, 0.38f, 0.15f));
+            var leftShoulder = Group("LeftShoulder", body, new Vector3(-0.2f, 0.28f, 0.07f));
+            var rightShoulder = Group("RightShoulder", body, new Vector3(0.2f, 0.28f, 0.07f));
             foreach (var shoulder in new[] { leftShoulder, rightShoulder })
                 hidden.Add(Part("ShoulderFeathers", shoulder, Cached("Shoulder", ShoulderFeathers), StyleKit.BirdFeather, Vector3.zero,
                     Quaternion.Euler(0f, shoulder == leftShoulder ? -90f : 90f, 0f)));
@@ -172,7 +166,7 @@ namespace Extinction.EditorTools
                     Vector3 n = EllipsoidNormal(r, p);
                     Vector3 down = Vector3.ProjectOnPlane(Vector3.down + Vector3.back * 0.25f, n).normalized;
                     Vector3 dir = (down + n * 0.28f).normalized;
-                    float len = Range(0.2f, 0.34f) * (row == rows - 1 ? 1.4f : 1f); // the lowest row hangs in long tatters
+                    float len = Range(0.2f, 0.34f) * (row == rows - 1 ? 1.9f : 1f); // the lowest row hangs in long tatters: the hem where legs would be
                     Feather(parts, p - n * 0.01f, dir, n, len, Range(0.045f, 0.07f), 0.05f, Range(0.85f, 1.1f));
                 }
             }
@@ -243,7 +237,7 @@ namespace Extinction.EditorTools
             return MeshKit.Combine(parts);
         }
 
-        // ================================================================== beak, hands, legs
+        // ================================================================== beak, hands
 
         /// <summary>Long pale upper beak that curves down into a sharp hook, with a shorter lower beak under it.</summary>
         static Mesh Beak()
@@ -297,59 +291,6 @@ namespace Extinction.EditorTools
                 Vector3 dir = new Vector3(Range(-0.15f, 0.15f), -1f, Mathf.Lerp(0.15f, -0.25f, f)).normalized;
                 float len = Mathf.Lerp(0.5f, 0.28f, f) * Range(0.8f, 1.15f);
                 Feather(parts, at, dir, Vector3.right, len, Range(0.05f, 0.075f), 0.08f, Range(0.8f, 1.05f));
-            }
-            return MeshKit.Combine(parts);
-        }
-
-        // Leg points (relative to the hip, which hangs under the body): the knee bends backwards like a heron's.
-        static readonly Vector3 Knee = new Vector3(0.02f, -0.42f, -0.16f);
-        static readonly Vector3 Ankle = new Vector3(0f, -0.95f, 0.04f);
-        static readonly Vector3 Heel = new Vector3(0f, -1.3f, 0.02f);
-
-        static Mesh Thigh()
-        {
-            // A ragged feathered "trouser" over the top of the leg.
-            var parts = new List<(Mesh, Matrix4x4)>();
-            parts.Add((MeshKit.Blob(new Vector3(0.13f, 0.3f, 0.15f), Color.white, 2), Matrix4x4.TRS(Knee * 0.4f, Quaternion.FromToRotation(Vector3.up, -Knee), Vector3.one)));
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i / 9f * Mathf.PI * 2f;
-                Vector3 outward = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                Vector3 dir = (Vector3.down + outward * 0.25f).normalized;
-                Feather(parts, outward * 0.06f + Vector3.up * 0.05f, dir, outward, Range(0.24f, 0.36f), Range(0.045f, 0.06f), -0.1f, Range(0.85f, 1.05f));
-            }
-            return MeshKit.Combine(parts);
-        }
-
-        static Mesh Shin()
-        {
-            // Skinny scaly bone-grey leg: knee joint, long shin, ankle.
-            var path = new List<Vector3> { Knee * 0.55f, Knee, Vector3.Lerp(Knee, Ankle, 0.5f), Ankle, Heel };
-            var radii = new List<float> { 0.04f, 0.034f, 0.022f, 0.026f, 0.02f };
-            return MeshKit.Tube(path, radii, 8, (i, s) => (i % 2 == 0) ? new Color(0.42f, 0.42f, 0.44f) : new Color(0.36f, 0.36f, 0.38f));
-        }
-
-        static Mesh Foot()
-        {
-            // Three long forward toes and one back toe, each ending in a pale hooked talon.
-            var parts = new List<(Mesh, Matrix4x4)>();
-            float groundY = -BodyPos.y + 0.3f + 0.025f; // the hip sits 0.3 below the body centre
-            foreach (var (yaw, len) in new[] { (-32f, 0.2f), (0f, 0.25f), (32f, 0.2f), (180f, 0.11f) })
-            {
-                var rot = Quaternion.Euler(0f, yaw, 0f);
-                var path = new List<Vector3>();
-                var radii = new List<float>();
-                const int n = 7;
-                for (int i = 0; i <= n; i++)
-                {
-                    float f = i / (float)n;
-                    Vector3 p = rot * new Vector3(0f, 0f, len * f);
-                    float y = Mathf.Lerp(Heel.y, groundY, Mathf.Clamp01(f * 3f));
-                    if (f > 0.7f) y -= (f - 0.7f) * 0.08f; // talon hooks into the ground
-                    path.Add(new Vector3(p.x + Heel.x, y, p.z + Heel.z));
-                    radii.Add(f < 0.7f ? 0.017f : Mathf.Lerp(0.012f, 0.001f, (f - 0.7f) / 0.3f));
-                }
-                parts.Add((MeshKit.Tube(path, radii, 6, (i, s) => i >= 5 ? new Color(1.15f, 1.12f, 1.05f) : new Color(0.4f, 0.4f, 0.42f)), Matrix4x4.identity));
             }
             return MeshKit.Combine(parts);
         }

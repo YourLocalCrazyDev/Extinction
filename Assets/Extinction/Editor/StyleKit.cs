@@ -376,7 +376,7 @@ namespace Extinction.EditorTools
             BirdBeak = Toon("BirdBeak", null, new Color(0.82f, 0.82f, 0.78f), rim: 0.15f, gloss: 0.35f, shade: new Color(0.55f, 0.58f, 0.7f),
                 emission: new Color(0.12f, 0.12f, 0.13f));
             BirdEye = Toon("BirdEye", null, new Color(0.95f, 0.97f, 0.88f), rim: 0f, emission: new Color(3.2f, 3.4f, 2.6f));
-            // Scaly grey legs and fingers (vertex colours make the claw tips pale).
+            // Scaly grey bony fingers (vertex colours make the claw tips pale).
             BirdTalon = Toon("BirdTalon", null, new Color(0.7f, 0.72f, 0.78f), vertexColor: true, rim: 0.2f, gloss: 0.4f,
                 shade: new Color(0.45f, 0.45f, 0.6f), emission: new Color(0.03f, 0.03f, 0.04f));
             Dust = Toon("Dust", null, new Color(1f, 0.95f, 0.85f), rim: 0f, emission: new Color(0.35f, 0.33f, 0.3f));

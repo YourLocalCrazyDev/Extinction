@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Extinction.EditorTools
 {
     /// <summary>
-    /// Builds the turtle avatar prefab from the notebook turnaround: a little turtle standing upright on
-    /// two proper legs, a tall oval shell on its back made of stacked horizontal plates, a round light
+    /// Builds the turtle avatar prefab from the notebook turnaround: a little legless turtle (no legs on any
+    /// character: head, body and arms only) whose body sits on the ground, a tall oval shell on its back made of stacked horizontal plates, a round light
     /// belly plate in front, a big round head sitting close to the shell, simple dot eyes on the sides
     /// of the head, a small closed smile, and long flat paddle arms held out to the sides.
     /// One green skin colour throughout. The neck and arms are stretchy limbs that TurtleAvatar
@@ -49,7 +49,7 @@ namespace Extinction.EditorTools
             var hidden = new List<Renderer>();
             var skin = StyleKit.TurtleSkinPlain; // one green everywhere
 
-            // ---- body: torso, banded oval shell on the back, round belly plate in front, two legs, tail
+            // ---- body: torso, banded oval shell on the back, round belly plate in front, tail (no legs)
             var body = Group("Body", root.transform, BodyPos);
             hidden.Add(Part("Torso", body, Blob("Torso", new Vector3(0.42f, 0.48f, 0.34f), 3), skin, Vector3.zero));
             var shell = Part("Shell", body, ShellMesh(), StyleKit.TurtleShells[0], new Vector3(0f, -0.03f, -0.04f));
