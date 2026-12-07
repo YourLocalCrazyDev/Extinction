@@ -288,8 +288,10 @@ namespace Extinction.Lobby
             string nameMark = _field == Field.Name ? ">" : " ";
             string sun = UiTheme.Html(UiTheme.Sun), cream = UiTheme.Html(UiTheme.Cream), green = UiTheme.Html(UiTheme.Seaweed);
             string sand = UiTheme.Html(UiTheme.Sand), coral = UiTheme.Html(UiTheme.Coral);
+            // PC (no headset) is BOT MODE: offline against a full match of bots.
+            string botMode = Player.DesktopRig.PcModeActive ? "  <color=" + coral + ">BOT MODE</color>" : "";
             screen.text =
-                $"<size=125%><color={sun}>EXTINCTION</color></size>\n" +
+                $"<size=125%><color={sun}>EXTINCTION</color></size>{botMode}\n" +
                 $"<mspace=0.7em>{roomMark}ROOM  <color={cream}>{room}</color>\n" +
                 $"{nameMark}NAME  <color={cream}>{name}</color>\n" +
                 $" SHELL <color={cream}>{shell}</color>\n" +

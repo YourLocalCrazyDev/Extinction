@@ -76,6 +76,8 @@ namespace Extinction.Game
             ObjectiveArrow.Create(transform, Distance);
             // The special-move badge, bottom left: icon, name and cooldown bar.
             AbilityBadge.Create(transform, Distance);
+            // "BOT MODE" over the seaweed counter whenever you play on PC (no headset).
+            BotModeTag.Create(transform, new Vector3(CounterX, CounterY + 0.1f, Distance));
         }
 
         // ------------------------------------------------------------------ seaweed counter and popups

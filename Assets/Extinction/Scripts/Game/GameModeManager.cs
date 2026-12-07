@@ -35,6 +35,14 @@ namespace Extinction.Game
         public float resultSeconds = 5f;
         public int aiTurtlesWithPlayer = 2;
         public int aiTurtlesVsBird = 4;
+        [Tooltip("BOT MODE (PC, no headset): how many bots fill the match (AI turtles plus the AI bird).")]
+        public int botModeBots = 7;
+
+        /// <summary>
+        /// BOT MODE: playing on PC (no headset) is always offline against a full match of bots. Online
+        /// multiplayer is for VR (see OnlinePlay.Available).
+        /// </summary>
+        public static bool BotMode => DesktopRig.PcModeActive && !OnlinePlay.InMatch;
         public float aiTurtleSpeed = 3.4f;
         [Tooltip("Kept a little slower than an AI turtle so a player can outrun it with good arm swings.")]
         public float aiBirdSpeed = 3.0f;
@@ -217,12 +225,15 @@ namespace Extinction.Game
             else if (_localRole == Role.Bird)
             {
                 Place(localRig, birdSpawn);
-                for (int i = 0; i < aiTurtlesVsBird; i++) SpawnTurtleAI(i);
+                int turtles = BotMode ? botModeBots : aiTurtlesVsBird;
+                for (int i = 0; i < turtles; i++) SpawnTurtleAI(i);
             }
             else
             {
                 Place(localRig, Spawn(0));
-                for (int i = 0; i < aiTurtlesWithPlayer; i++) SpawnTurtleAI(i + 1);
+                // Bot mode: a full match of bots, the AI bird counting as one of them.
+                int turtles = BotMode ? botModeBots - 1 : aiTurtlesWithPlayer;
+                for (int i = 0; i < turtles; i++) SpawnTurtleAI(i + 1);
                 SpawnBirdAI();
             }
             OnRoundSetup();
@@ -250,7 +261,7 @@ namespace Extinction.Game
             rig.TeleportTo(at.position, at.eulerAngles.y);
         }
 
-        static readonly string[] TurtleNames = { "Pebble", "Kelp", "Biscuit", "Nori", "Sunny", "Moss" };
+        static readonly string[] TurtleNames = { "Pebble", "Kelp", "Biscuit", "Nori", "Sunny", "Moss", "Grit", "Barnacle" };
 
         void SpawnTurtleAI(int index)
         {

@@ -171,3 +171,35 @@ namespace Extinction.Game
         }
     }
 }
+
+namespace Extinction.Game
+{
+    /// <summary>
+    /// A small coral "BOT MODE" tag on the HUD, shown whenever you play on PC without a headset
+    /// (<see cref="GameModeManager.BotMode"/>: offline, a full match of bots).
+    /// </summary>
+    public class BotModeTag : MonoBehaviour
+    {
+        TMPro.TextMeshPro _text;
+
+        public static BotModeTag Create(Transform hud, Vector3 localPos)
+        {
+            var go = new GameObject("BotModeTag");
+            go.transform.SetParent(hud, false);
+            go.transform.localPosition = localPos;
+            var tag = go.AddComponent<BotModeTag>();
+            tag._text = UI.UiTheme.Text(go.transform, "Label", Vector3.zero, 0.24f, UI.TextKind.Body, UI.UiTheme.Coral);
+            tag._text.gameObject.layer = 0;
+            tag._text.rectTransform.sizeDelta = new Vector2(0.4f, 0.06f);
+            tag._text.sortingOrder = 101;
+            tag._text.text = "BOT MODE";
+            return tag;
+        }
+
+        void LateUpdate()
+        {
+            bool on = Player.DesktopRig.PcModeActive && !Online.OnlinePlay.InMatch;
+            if (_text.enabled != on) _text.enabled = on;
+        }
+    }
+}

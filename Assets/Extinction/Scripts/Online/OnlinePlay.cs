@@ -33,7 +33,15 @@ namespace Extinction.Online
         static string _key;
         static bool _keyLoaded;
 
-        public static bool Available => Service != null && AppKey != null;
+        /// <summary>
+        /// Online play is for VR. On PC (no headset) the game is in BOT MODE: always offline, against bots.
+        /// The <c>-onlinetest</c> command-line flag lets a PC build go online anyway (for testing with two copies).
+        /// </summary>
+        public static bool PcBlocked => Player.DesktopRig.PcModeActive && !OnlineTestFlag;
+        static bool? _onlineTest;
+        static bool OnlineTestFlag => _onlineTest ??= System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-onlinetest") >= 0;
+
+        public static bool Available => Service != null && AppKey != null && !PcBlocked;
         public static bool InRoom => Service != null && Service.InRoom;
         /// <summary>In an online match with other people (no AI, roles from the host).</summary>
         public static bool InMatch => Service != null && Service.InMatch;
@@ -42,6 +50,7 @@ namespace Extinction.Online
         {
             get
             {
+                if (PcBlocked) return "BOT MODE: online is VR only";
                 if (Service == null) return "online not set up (no Normcore)";
                 if (AppKey == null) return "online not set up (no app key)";
                 return Service.Status;
