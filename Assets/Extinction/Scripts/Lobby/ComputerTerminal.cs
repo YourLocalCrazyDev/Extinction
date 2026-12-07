@@ -10,7 +10,8 @@ namespace Extinction.Lobby
     /// The lobby computer. The keyboard types into it: a room code (up to 8 characters), your name,
     /// and your shell colour. JOIN / CREATE put you in that private room online (CREATE makes up a code
     /// if you didn't type one), LEAVE goes back offline, MUTE turns your microphone off and on.
-    /// The bottom line shows the online status ("online not set up" when there's no app key).
+    /// BLOOD switches blood on and off (remembered). The bottom line shows the online status
+    /// ("online not set up" when there's no app key).
     /// </summary>
     public class ComputerTerminal : MonoBehaviour
     {
@@ -149,6 +150,10 @@ namespace Extinction.Lobby
                     OnlinePlay.Muted = !OnlinePlay.Muted;
                     _status = OnlinePlay.Muted ? "mic muted" : "mic on";
                     break;
+                case KeyKind.Blood:
+                    Game.Gore.Enabled = !Game.Gore.Enabled;
+                    _status = Game.Gore.Enabled ? "blood on" : "blood off: dust puffs instead";
+                    break;
                 case KeyKind.Name:
                     if (_field == Field.Name) FinishName();
                     else { _field = Field.Name; _status = "type your name, ENTER to save"; }
@@ -241,7 +246,8 @@ namespace Extinction.Lobby
                 $"<size=125%><color={sun}>EXTINCTION</color></size>\n" +
                 $"<mspace=0.7em>{roomMark}ROOM  <color={cream}>{room}</color>\n" +
                 $"{nameMark}NAME  <color={cream}>{name}</color>\n" +
-                $" SHELL <color={cream}>{shell}</color></mspace>\n" +
+                $" SHELL <color={cream}>{shell}</color>\n" +
+                $" BLOOD <color={(Game.Gore.Enabled ? coral : cream)}>{(Game.Gore.Enabled ? "ON" : "OFF")}</color></mspace>\n" +
                 $"<size=70%><color={green}>{_status}</color></size>\n" +
                 $"<size=55%><color={sand}>{OnlinePlay.StatusLine}</color>{(OnlinePlay.Muted ? $"  <color={coral}>MUTED</color>" : "")}</size>";
         }

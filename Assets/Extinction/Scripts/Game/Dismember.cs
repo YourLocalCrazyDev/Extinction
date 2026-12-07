@@ -5,9 +5,10 @@ using UnityEngine;
 namespace Extinction.Game
 {
     /// <summary>
-    /// Cartoon pop when a turtle is caught: it bursts into its parts (head, shell, body, arms; characters have no legs),
-    /// which bounce around as physics bits with a puff of pixel dust and a squeaky pop, then shrink
-    /// away after a few seconds. No blood, nothing gory.
+    /// When a turtle is caught it bursts into its parts (head, shell, body, arms; characters have no legs),
+    /// which bounce around as physics bits and shrink away after a few seconds.
+    /// With blood on (<see cref="Gore.Enabled"/>, the default) it sprays pixel blood, leaves splats and the
+    /// pieces drip as they fly; with blood off it's the old cartoon pop: a puff of pixel dust, no blood.
     /// </summary>
     public static class Dismember
     {
@@ -47,7 +48,14 @@ namespace Extinction.Game
                     worn.Add(r);
             if (worn.Count > 0) MakePiece(root.transform, "Cosmetic", worn, centre, hitFrom);
 
-            Puff(centre, 16);
+            if (Gore.Enabled)
+            {
+                Gore.Burst(centre, centre - hitFrom, 18);
+                Gore.SplatAt(centre, 0.7f);
+                Puff(centre, 5); // a little dust still, so the hit reads from far away
+                foreach (Transform piece in root.transform) piece.gameObject.AddComponent<BloodTrail>();
+            }
+            else Puff(centre, 16);
             Sfx.Play(Sfx.Pop, centre, 1f, Random.Range(0.9f, 1.15f));
             avatar.gameObject.SetActive(false);
             root.AddComponent<ShrinkAway>().delay = lifetime;
@@ -126,7 +134,8 @@ namespace Extinction.Game
         }
 
         static Mesh _cube;
-        static Mesh CubeMesh()
+        /// <summary>Unity's cube mesh (for dust and blood bits).</summary>
+        public static Mesh CubeMesh()
         {
             if (_cube != null) return _cube;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -134,6 +143,22 @@ namespace Extinction.Game
             if (Application.isPlaying) Object.Destroy(tmp);
             else Object.DestroyImmediate(tmp); // editor previews (screenshots)
             return _cube;
+        }
+    }
+
+    /// <summary>A flying body part (or ripped flipper) drips a few blood drops for its first second.</summary>
+    public class BloodTrail : MonoBehaviour
+    {
+        public float duration = 1.2f;
+        float _age, _next;
+
+        void Update()
+        {
+            _age += Time.deltaTime;
+            if (_age > duration) { Destroy(this); return; }
+            if (Time.time < _next) return;
+            _next = Time.time + 0.12f;
+            Gore.Burst(transform.position, Vector3.down, 1);
         }
     }
 

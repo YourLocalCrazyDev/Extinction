@@ -844,9 +844,10 @@ namespace Extinction.EditorTools
 
             const float pitch = 0.09f, keySize = 0.075f;
             var kb = Group("Keyboard", nook, rockPos + Vector3.up * 0.5f, nook.rotation * Quaternion.Euler(-14f, 0f, 0f));
-            const float width = 10 * pitch + 0.08f, depth = 5 * pitch + 0.08f;
+            // Six rows deep: the function row, four letter rows and the settings row at the front (BLOOD, BIRD).
+            const float width = 10 * pitch + 0.08f, depth = 6 * pitch + 0.08f;
             MeshObject("Case", kb, SaveMesh(MeshKit.RoundedBox(new Vector3(width, 0.08f, depth), 0.03f, 3, Color.white), "KeyboardCase"),
-                StyleKit.CrtCase, kb.position, kb.rotation, true);
+                StyleKit.CrtCase, kb.TransformPoint(new Vector3(0f, 0f, -0.5f * pitch)), kb.rotation, true);
 
             var audio = kb.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
@@ -908,6 +909,9 @@ namespace Extinction.EditorTools
             // Front row: Z..M take columns 0-6, then MUTE, then a 2-wide ENTER.
             Key("MUTE", KeyKind.Mute, ' ', 7, 4, 1, StyleKit.KeyMode);
             Key("ENTER", KeyKind.Enter, ' ', 8, 4, 2, StyleKit.KeyAction);
+            // Settings row (front): blood on/off and which bird you play.
+            Key("BLOOD", KeyKind.Blood, ' ', 0, 5, 3, StyleKit.KeyDanger);
+            Key("BIRD", KeyKind.Bird, ' ', 7, 5, 3, StyleKit.KeyMode);
         }
 
         // ================================================================== mode holes
