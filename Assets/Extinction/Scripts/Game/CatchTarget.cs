@@ -25,7 +25,7 @@ namespace Extinction.Game
             if (local == null || local.role != Role.Bird || local.Caught) return;
             if (!participant.Huntable) return;
             if (tip != null) tip.Haptic();
-            manager.Catch(participant, local.Position);
+            manager.Catch(participant, local.Position, local);
         }
     }
 

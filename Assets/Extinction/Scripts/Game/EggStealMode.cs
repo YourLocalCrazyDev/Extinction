@@ -78,6 +78,7 @@ namespace Extinction.Game
                     egg.Deliver(home.position + Quaternion.Euler(0f, slot * 120f, 0f) * new Vector3(0.5f, 0.3f, 0f));
                     OnCarryChanged(p, false);
                     Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", UiTheme.Sun, 1.5f, UiTheme.Icon.Egg);
+                    if (p.isLocal) Economy.Seaweed.Award(Economy.Seaweed.EggReward, "egg delivered");
                 }
             }
 

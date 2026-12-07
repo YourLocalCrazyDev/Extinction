@@ -50,19 +50,21 @@ namespace Extinction.EditorTools
             _rng = new Random(777);
             _meshCount = 0;
 
+            // Prices: a round pays roughly 10-20 seaweed (see Seaweed's reward table), so 35-75 is
+            // about 3 to 6 rounds per item. Keep new items in that range.
             var items = new List<CosmeticItem>
             {
                 Make("leaf_cap", "Leaf Cap", CosmeticSlot.Head, 40, LeafCap),
-                Make("coconut_helmet", "Coconut Helmet", CosmeticSlot.Head, 60, CoconutHelmet),
-                Make("flower_crown", "Flower Crown", CosmeticSlot.Head, 80, FlowerCrown),
-                Make("lucky_starfish", "Lucky Starfish", CosmeticSlot.Head, 30, Starfish),
-                Make("propeller_cap", "Propeller Cap", CosmeticSlot.Head, 150, PropellerCap),
-                Make("sandcastle_crown", "Sandcastle Crown", CosmeticSlot.Head, 200, SandcastleCrown),
-                Make("shell_shades", "Shell Shades", CosmeticSlot.Face, 70, ShellShades),
-                Make("snorkel", "Snorkel", CosmeticSlot.Face, 90, Snorkel),
-                Make("kelp_scarf", "Kelp Scarf", CosmeticSlot.Neck, 50, KelpScarf),
-                Make("pebble_necklace", "Pebble Necklace", CosmeticSlot.Neck, 120, PebbleNecklace),
-                Make("little_sail", "Little Sail", CosmeticSlot.Back, 110, LittleSail),
+                Make("coconut_helmet", "Coconut Helmet", CosmeticSlot.Head, 50, CoconutHelmet),
+                Make("flower_crown", "Flower Crown", CosmeticSlot.Head, 55, FlowerCrown),
+                Make("lucky_starfish", "Lucky Starfish", CosmeticSlot.Head, 35, Starfish),
+                Make("propeller_cap", "Propeller Cap", CosmeticSlot.Head, 70, PropellerCap),
+                Make("sandcastle_crown", "Sandcastle Crown", CosmeticSlot.Head, 75, SandcastleCrown),
+                Make("shell_shades", "Shell Shades", CosmeticSlot.Face, 55, ShellShades),
+                Make("snorkel", "Snorkel", CosmeticSlot.Face, 60, Snorkel),
+                Make("kelp_scarf", "Kelp Scarf", CosmeticSlot.Neck, 45, KelpScarf),
+                Make("pebble_necklace", "Pebble Necklace", CosmeticSlot.Neck, 65, PebbleNecklace),
+                Make("little_sail", "Little Sail", CosmeticSlot.Back, 65, LittleSail),
                 Make("barnacles", "Barnacle Patch", CosmeticSlot.Back, 40, Barnacles),
             };
 

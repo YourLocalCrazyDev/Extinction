@@ -112,7 +112,11 @@ namespace Extinction.Game
                 if (InSea(p.Position))
                 {
                     p.Safe = true;
-                    if (p.isLocal) Hud.Show("SAFE!", "Wait for the others", new Color(0.55f, 0.85f, 1f), 1.5f);
+                    if (p.isLocal)
+                    {
+                        Hud.Show("SAFE!", "Wait for the others", new Color(0.55f, 0.85f, 1f), 1.5f);
+                        Economy.Seaweed.Award(Economy.Seaweed.OceanReward, "reached the ocean");
+                    }
                     Dismember.Puff(p.Position, 5);
                 }
                 else anyRunning = true;

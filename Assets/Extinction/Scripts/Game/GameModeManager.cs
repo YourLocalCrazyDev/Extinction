@@ -29,13 +29,15 @@ namespace Extinction.Game
         public TextMeshPro bigTimer;
 
         [Header("Round")]
-        public float introSeconds = 3f;
-        public int countdownSeconds = 5;
-        public float resultSeconds = 8f;
+        // Short and snappy: about 6 s from loading in to GO, and 5 s of results before the next vote.
+        public float introSeconds = 2.5f;
+        public int countdownSeconds = 3;
+        public float resultSeconds = 5f;
         public int aiTurtlesWithPlayer = 2;
         public int aiTurtlesVsBird = 4;
         public float aiTurtleSpeed = 3.4f;
-        public float aiBirdSpeed = 3.7f;
+        [Tooltip("Kept a little slower than an AI turtle so a player can outrun it with good arm swings.")]
+        public float aiBirdSpeed = 3.0f;
 
         public RoundState State { get; private set; } = RoundState.Intro;
         public float TimeLeft { get; protected set; }
@@ -119,6 +121,7 @@ namespace Extinction.Game
 
             State = RoundState.Playing;
             TimeLeft = RoundLength;
+            _earnedThisRound = 0;
             OnRoundStart();
 
             Role? winner = null;
@@ -144,20 +147,32 @@ namespace Extinction.Game
             if (_timerJuice != null) _timerJuice.SetPulse(false);
             if (OnlinePlay.InMatch) OnlinePlay.Service.MatchEnded();
             bool won = winner == _localRole;
-            int reward = Seaweed.AwardRound(won);
+            // Round-end seaweed (played, survived, team win, daily bonus); each pops up on the HUD.
+            var me = LocalPlayer;
+            bool survived = _localRole == Role.Turtle && me != null && !me.Caught;
+            Seaweed.AwardRound(won, survived);
             GameSession.LastResult = winner == Role.Turtle ? "TURTLES WIN" : "BIRD WINS";
-            Hud.Show(GameSession.LastResult, $"{(won ? "You won!" : "You lost.")}   +{reward} seaweed",
+            Hud.Show(GameSession.LastResult, $"{(won ? "You won!" : "You lost.")}   +{_earnedThisRound} seaweed this round",
                 winner == Role.Turtle ? UiTheme.Seaweed : UiTheme.Coral, resultSeconds,
                 won ? UiTheme.Icon.Crown : UiTheme.Icon.Seaweed);
             Sfx.Play(won ? Sfx.Jingle : Sfx.Screech);
             float back = Time.time + resultSeconds;
+            // Offline, go straight to the next map vote for the same mode; online the room decides.
+            bool revote = !OnlinePlay.InRoom && GameSession.ModeChosen;
             while (Time.time < back)
             {
-                Hud.Status($"Back to the nest in {Mathf.CeilToInt(back - Time.time)}");
+                Hud.Status(revote ? $"Next vote in {Mathf.CeilToInt(back - Time.time)}" : $"Back to the nest in {Mathf.CeilToInt(back - Time.time)}");
                 yield return null;
             }
+            GameSession.RevotePending = revote;
             GameSession.ReturnToLobby();
         }
+
+        /// <summary>Seaweed paid to the local player since the round started (shown on the result banner).</summary>
+        int _earnedThisRound;
+        void CountEarned(int amount, string _) => _earnedThisRound += amount;
+        void OnEnable() => Seaweed.Awarded += CountEarned;
+        void OnDisable() => Seaweed.Awarded -= CountEarned;
 
         bool RoleKeyChanged()
         {
@@ -308,11 +323,15 @@ namespace Extinction.Game
 
         static Vector3 Snap(Vector3 p) => NavMesh.SamplePosition(p, out var hit, 5f, NavMesh.AllAreas) ? hit.position : p;
 
-        /// <summary>A bird caught a turtle.</summary>
-        public void Catch(Participant p, Vector3 from)
+        /// <summary>
+        /// A bird caught a turtle. <paramref name="catcher"/> is who did it, when known: if that is the
+        /// local player, they earn seaweed for the catch.
+        /// </summary>
+        public void Catch(Participant p, Vector3 from, Participant catcher = null)
         {
             if (State != RoundState.Playing || p == null || p.Caught || p.role != Role.Turtle) return;
             p.MarkCaught();
+            if (catcher != null && catcher.isLocal) Seaweed.Award(Seaweed.CatchReward, "catch!");
             if (p.Carrying != null) p.Carrying.Drop();
             Vector3 at = p.Position;
             var rot = p.avatar != null ? p.avatar.transform.rotation : Quaternion.identity;
@@ -351,7 +370,7 @@ namespace Extinction.Game
                     var target = hit.collider.GetComponentInParent<CatchTarget>();
                     if (target != null && target.participant != null && target.participant.Huntable)
                     {
-                        Catch(target.participant, local.Position);
+                        Catch(target.participant, local.Position, local);
                         return true;
                     }
                 }

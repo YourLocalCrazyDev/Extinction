@@ -118,6 +118,38 @@ namespace Extinction.Game
             SceneManager.LoadScene(LobbyScene);
         }
 
+        /// <summary>
+        /// Set at the end of an offline round: when the lobby loads, the map vote for the same mode opens
+        /// straight away, so you're back in a match within seconds. Walking into another mode hole
+        /// during the vote is ignored; PC mode Backspace or simply leaving the vote to finish both work.
+        /// </summary>
+        public static bool RevotePending;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void HookRevote()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (!RevotePending || scene.name != LobbyScene) return;
+            RevotePending = false;
+            new GameObject("Revote").AddComponent<RevoteStarter>();
+        }
+
+        /// <summary>Waits a moment for the rig and camera to settle in the lobby, then opens the vote.</summary>
+        class RevoteStarter : MonoBehaviour
+        {
+            System.Collections.IEnumerator Start()
+            {
+                yield return new WaitForSeconds(0.75f);
+                if (MapVote.Current == null && !Online.OnlinePlay.InRoom) StartModeOffline(Mode);
+                Destroy(gameObject);
+            }
+        }
+
         public static string ForcedRoleLabel => ForcedRole.HasValue ? ForcedRole.Value.ToString().ToUpperInvariant() : "RANDOM";
     }
 }
