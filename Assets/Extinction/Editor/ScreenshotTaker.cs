@@ -361,5 +361,19 @@ namespace Extinction.EditorTools
             else
                 Debug.LogWarning("[Extinction] No graphics device (-nographics): skipping screenshots.");
         }
+
+        /// <summary>
+        /// Screenshots only, of the scenes and prefabs as they are now (nothing rebuilt): handy for
+        /// "before" shots ahead of a look change. Needs a graphics device (don't pass -nographics).
+        /// Batch: -executeMethod Extinction.EditorTools.BuildAllTools.BatchShotsOnly -quit
+        /// </summary>
+        [MenuItem("Extinction/Take All Screenshots (no rebuild)")]
+        public static void BatchShotsOnly()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
+            ScreenshotTaker.TakeAll();
+            MapBuilder.TakeGameShots();
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
+        }
     }
 }
