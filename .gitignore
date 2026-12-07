@@ -53,3 +53,7 @@ desktop.ini
 
 # Preview renders
 /[Ss]creenshots/
+
+# Normcore app key: private, never committed (the code reads it at runtime; without it you play offline)
+/Assets/Extinction/Resources/NormcoreAppKey.txt
+/Assets/Extinction/Resources/NormcoreAppKey.txt.meta

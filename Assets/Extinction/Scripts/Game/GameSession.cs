@@ -71,18 +71,33 @@ namespace Extinction.Game
         /// <summary>From a lobby hole: vote for a map (if the mode has more than one), then play.</summary>
         public static void StartMode(GameMode mode)
         {
+            // Online (in a room, or quick play when an app key is set): the room votes and starts together.
+            if (Online.OnlinePlay.HandleModeHole(mode)) return;
+            StartModeOffline(mode);
+        }
+
+        /// <summary>Solo with AI: vote on your own (or go straight in if there's only one map).</summary>
+        public static void StartModeOffline(GameMode mode)
+        {
             Mode = mode;
             ModeChosen = true;
-            var maps = System.Array.FindAll(MapsFor(mode), m => Application.CanStreamedLevelBeLoaded(SceneFor(m)));
-            if (maps.Length == 0)
-            {
-                // The map scenes haven't been built yet: play the mode's own older scene instead of failing.
-                Debug.LogWarning($"[Extinction] No map scenes built for {Title(mode)} yet; loading {LegacyScene(mode)}.");
-                SceneManager.LoadScene(LegacyScene(mode));
-                return;
-            }
+            var maps = PlayableMaps(mode);
+            if (maps.Length == 0) { StartFallback(mode); return; }
             if (maps.Length == 1) { StartMatch(mode, maps[0]); return; }
             MapVote.Begin(mode, maps);
+        }
+
+        /// <summary>The maps for a mode whose scenes are in the build.</summary>
+        public static GameMap[] PlayableMaps(GameMode mode) =>
+            System.Array.FindAll(MapsFor(mode), m => Application.CanStreamedLevelBeLoaded(SceneFor(m)));
+
+        /// <summary>The map scenes haven't been built yet: play the mode's own older scene instead of failing.</summary>
+        public static void StartFallback(GameMode mode)
+        {
+            Mode = mode;
+            ModeChosen = true;
+            Debug.LogWarning($"[Extinction] No map scenes built for {Title(mode)} yet; loading {LegacyScene(mode)}.");
+            SceneManager.LoadScene(LegacyScene(mode));
         }
 
         /// <summary>Loads the map and plays the mode on it.</summary>

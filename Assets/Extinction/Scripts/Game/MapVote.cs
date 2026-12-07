@@ -23,6 +23,8 @@ namespace Extinction.Game
 
         public float seconds = 12f;
         public GameMode mode;
+        /// <summary>Online: the room's host ends the vote and the network layer loads the map.</summary>
+        public bool networked;
         public GameMap[] maps = new GameMap[0];
 
         readonly Dictionary<string, GameMap> _votes = new Dictionary<string, GameMap>();
@@ -42,6 +44,44 @@ namespace Extinction.Game
             vote.mode = mode;
             vote.maps = maps;
             return vote;
+        }
+
+        /// <summary>Online vote: same boards, but the room's host decides when it ends (<see cref="ShowWinner"/>).</summary>
+        public static MapVote BeginNetworked(GameMode mode, GameMap[] maps, float secondsLeft)
+        {
+            if (Current != null) Destroy(Current.gameObject);
+            var go = new GameObject("Map Vote (online)");
+            var vote = go.AddComponent<MapVote>();
+            vote.mode = mode;
+            vote.maps = maps;
+            vote.networked = true;
+            vote.seconds = Mathf.Max(0f, secondsLeft);
+            return vote;
+        }
+
+        /// <summary>Removes a voter (they left the room).</summary>
+        public void RemoveVoter(string voter)
+        {
+            if (_votes.Remove(voter)) RefreshBoards();
+        }
+
+        /// <summary>Most votes wins; ties (and no votes) are random.</summary>
+        public GameMap PickWinner()
+        {
+            if (_votes.Count == 0) return maps[UnityEngine.Random.Range(0, maps.Length)];
+            int best = maps.Max(VotesFor);
+            var tied = maps.Where(m => VotesFor(m) == best).ToArray();
+            return tied[UnityEngine.Random.Range(0, tied.Length)];
+        }
+
+        /// <summary>Online: show the winning board (the network layer loads the map).</summary>
+        public void ShowWinner(GameMap winner)
+        {
+            if (_done) return;
+            _done = true;
+            if (_header != null) _header.text = $"{GameSession.MapTitle(winner)}!\n<size=55%>{GameSession.Title(mode)}</size>";
+            foreach (var b in _boards) b.SetWinner(b.map == winner);
+            Sfx.Play(Sfx.Go);
         }
 
         /// <summary>Editor screenshots: builds the boards in place (no timer, no loading) and returns the vote object.</summary>
@@ -97,20 +137,13 @@ namespace Extinction.Game
                 if (_header != null)
                     _header.text = $"{GameSession.Title(mode)}\n<size=55%>pick a map  ·  {left}</size>";
             }
-            if (Time.time >= _endsAt) Finish();
+            if (Time.time >= _endsAt && !networked) Finish();
         }
 
         void Finish()
         {
             _done = true;
-            GameMap winner;
-            if (_votes.Count == 0) winner = maps[UnityEngine.Random.Range(0, maps.Length)];
-            else
-            {
-                int best = maps.Max(VotesFor);
-                var tied = maps.Where(m => VotesFor(m) == best).ToArray();
-                winner = tied[UnityEngine.Random.Range(0, tied.Length)];
-            }
+            GameMap winner = PickWinner();
             if (_header != null) _header.text = $"{GameSession.MapTitle(winner)}!\n<size=55%>{GameSession.Title(mode)}</size>";
             foreach (var b in _boards) b.SetWinner(b.map == winner);
             Sfx.Play(Sfx.Go);

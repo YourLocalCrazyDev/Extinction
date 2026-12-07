@@ -904,6 +904,7 @@ namespace Extinction.EditorTools
             for (int r = 0; r < KeyRows.Length; r++)
                 for (int c = 0; c < KeyRows[r].Length; c++)
                     Key(KeyRows[r][c].ToString(), KeyKind.Character, KeyRows[r][c], c, r + 1, 1, StyleKit.Keycap);
+            Key("MUTE", KeyKind.Mute, ' ', 7, 3, 2, StyleKit.KeyMode);
             Key("DEL", KeyKind.Delete, ' ', 9, 3, 1, StyleKit.KeyDanger);
             Key("ENTER", KeyKind.Enter, ' ', 7, 4, 3, StyleKit.KeyAction);
         }

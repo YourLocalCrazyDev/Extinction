@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Extinction.Lobby
 {
-    public enum KeyKind { Character, Enter, Delete, Join, Create, Leave, Name, Colour }
+    public enum KeyKind { Character, Enter, Delete, Join, Create, Leave, Name, Colour, Mute }
 
     /// <summary>
     /// One physical key on the lobby keyboard. Poke it with a flipper tip (VR) or click it (PC mode).

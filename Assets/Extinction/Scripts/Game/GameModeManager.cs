@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Extinction.Characters;
 using Extinction.Economy;
 using Extinction.Lobby;
+using Extinction.Online;
 using Extinction.Player;
 using TMPro;
 using UnityEngine;
@@ -69,6 +70,17 @@ namespace Extinction.Game
             if (desktop != null) desktop.Clicked += OnClick;
             yield return null; // let the PC/VR rig decide what it is first
 
+            // Online: everyone starts together on the room clock (people load the map at different speeds).
+            if (OnlinePlay.InMatch)
+            {
+                while (OnlinePlay.InMatch && OnlinePlay.Service.SecondsUntilStart > 0f)
+                {
+                    Hud.Status($"Waiting for everyone... {Mathf.CeilToInt(OnlinePlay.Service.SecondsUntilStart)}");
+                    yield return null;
+                }
+                Hud.Status("");
+            }
+
             SetupRound();
             // Role reveal (PC mode: B / T can still switch until the countdown ends).
             float until = Time.time + introSeconds;
@@ -109,6 +121,7 @@ namespace Extinction.Game
             }
 
             State = RoundState.Ended;
+            if (OnlinePlay.InMatch) OnlinePlay.Service.MatchEnded();
             bool won = winner == _localRole;
             int reward = Seaweed.AwardRound(won);
             GameSession.LastResult = winner == Role.Turtle ? "TURTLES WIN" : "BIRD WINS";
@@ -126,7 +139,7 @@ namespace Extinction.Game
 
         bool RoleKeyChanged()
         {
-            if (!DesktopRig.PcModeActive) return false;
+            if (!DesktopRig.PcModeActive || OnlinePlay.InMatch) return false;
             if (GameSession.ForcedRole == _lastForced) return false;
             _lastForced = GameSession.ForcedRole;
             return GameSession.ForcedRole.HasValue && GameSession.ForcedRole.Value != _localRole;
@@ -138,7 +151,9 @@ namespace Extinction.Game
         void SetupRound(bool reveal = true)
         {
             _lastForced = GameSession.ForcedRole;
-            _localRole = GameSession.ForcedRole ?? (Random.value < 0.5f ? Role.Bird : Role.Turtle);
+            bool online = OnlinePlay.InMatch;
+            _localRole = online ? OnlinePlay.Service.LocalRole
+                : GameSession.ForcedRole ?? (Random.value < 0.5f ? Role.Bird : Role.Turtle);
 
             foreach (var go in _spawned) if (go != null) Destroy(go);
             _spawned.Clear();
@@ -151,7 +166,18 @@ namespace Extinction.Game
             local.ResetForRound();
             Players.Add(local);
 
-            if (_localRole == Role.Bird)
+            if (online)
+            {
+                // Real people instead of AI: the host picked one bird, everyone else is a turtle.
+                Place(localRig, _localRole == Role.Bird ? birdSpawn : Spawn(OnlinePlay.Service.LocalSpawnSlot));
+                foreach (var remote in OnlinePlay.Service.RemoteParticipants)
+                {
+                    if (remote == null) continue;
+                    remote.ResetForRound();
+                    Players.Add(remote);
+                }
+            }
+            else if (_localRole == Role.Bird)
             {
                 Place(localRig, birdSpawn);
                 for (int i = 0; i < aiTurtlesVsBird; i++) SpawnTurtleAI(i);
@@ -276,6 +302,11 @@ namespace Extinction.Game
                 if (agent != null) agent.enabled = false;
                 var ghost = GhostTurtle.Spawn(at, rot, shell);
                 if (ghost != null) _spawned.Add(ghost.gameObject);
+            }
+            if (OnlinePlay.InMatch)
+            {
+                if (p.isLocal) OnlinePlay.Service.ReportLocalCaught();
+                else if (!p.isAI && LocalPlayer != null && LocalPlayer.role == Role.Bird) OnlinePlay.Service.ReportCatch(p);
             }
             if (p.isLocal)
             {

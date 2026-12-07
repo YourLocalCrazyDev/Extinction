@@ -346,6 +346,9 @@ namespace Extinction.EditorTools
             TurtleBuilder.Build();
             BirdBuilder.Build();
             CosmeticBuilder.Build();
+#if NORMCORE
+            NetPrefabBuilder.Build();
+#endif
             LobbyBuilder.Build();
             MapBuilder.BuildAll();
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);

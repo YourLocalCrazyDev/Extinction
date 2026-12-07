@@ -1,4 +1,5 @@
 using Extinction.Characters;
+using Extinction.Online;
 using TMPro;
 using UnityEngine;
 
@@ -6,8 +7,9 @@ namespace Extinction.Lobby
 {
     /// <summary>
     /// The lobby computer. The keyboard types into it: a room code (up to 8 characters), your name,
-    /// and your shell colour. JOIN / CREATE / LEAVE only show a message for now; the code is kept in
-    /// <see cref="RequestedRoom"/> for the multiplayer step.
+    /// and your shell colour. JOIN / CREATE put you in that private room online (CREATE makes up a code
+    /// if you didn't type one), LEAVE goes back offline, MUTE turns your microphone off and on.
+    /// The bottom line shows the online status ("online not set up" when there's no app key).
     /// </summary>
     public class ComputerTerminal : MonoBehaviour
     {
@@ -51,8 +53,12 @@ namespace Extinction.Lobby
             Refresh();
         }
 
+        string _lastOnline;
+
         void Update()
         {
+            string online = OnlinePlay.StatusLine;
+            if (online != _lastOnline) { _lastOnline = online; Refresh(); }
             _cursorTimer += Time.deltaTime;
             if (_cursorTimer > 0.45f)
             {
@@ -91,9 +97,14 @@ namespace Extinction.Lobby
                     pitch = 1.25f;
                     break;
                 case KeyKind.Leave:
-                    _status = RequestedRoom != null ? "left room " + RequestedRoom : "you're not in a room";
+                    _status = OnlinePlay.InRoom ? "left the room" : "you're not in a room";
                     RequestedRoom = null;
+                    OnlinePlay.Leave();
                     pitch = 0.7f;
+                    break;
+                case KeyKind.Mute:
+                    OnlinePlay.Muted = !OnlinePlay.Muted;
+                    _status = OnlinePlay.Muted ? "mic muted" : "mic on";
                     break;
                 case KeyKind.Name:
                     if (_field == Field.Name) FinishName();
@@ -154,7 +165,13 @@ namespace Extinction.Lobby
             }
             RequestedRoom = RoomCode;
             RequestedCreate = create;
-            _status = "multiplayer coming soon: code " + RoomCode;
+            if (!OnlinePlay.Available)
+            {
+                _status = OnlinePlay.StatusLine;
+                return;
+            }
+            OnlinePlay.JoinPrivate(RoomCode, PlayerName);
+            _status = (create ? "creating " : "joining ") + RoomCode + "...";
             Debug.Log($"[Extinction] {(create ? "Create" : "Join")} room requested: {RoomCode} as {PlayerName}");
         }
 
@@ -180,7 +197,8 @@ namespace Extinction.Lobby
                 $"<mspace=0.62em>{roomMark}ROOM  {room}\n" +
                 $"{nameMark}NAME  {name}\n" +
                 $" SHELL {shell}</mspace>\n" +
-                $"<size=70%>{_status}</size>";
+                $"<size=70%>{_status}</size>\n" +
+                $"<size=55%>{OnlinePlay.StatusLine}{(OnlinePlay.Muted ? "  ·  MUTED" : "")}</size>";
         }
 
         static AudioClip MakeBlip()

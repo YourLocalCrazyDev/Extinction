@@ -104,6 +104,34 @@ the ocean, spawn points, the mode object, the player rig and the navmesh. Textur
 in world space by the toon shader, so nothing gets stretched. Meshes are kept simple and
 combined where possible for Quest.
 
+## Multiplayer (Normcore)
+
+- **Package and switch.** Normcore (`com.normalvr.normcore`) comes from Normal's package registry
+  (listed in `Packages/manifest.json`). `Editor/NormcoreDefine.cs` turns the `NORMCORE` scripting define
+  on when the package is there, so all Normcore code (`Scripts/Online/Net*.cs`) only compiles then.
+  Game code only talks to `OnlinePlay` (always compiled), so the game still builds and plays offline.
+- **App key.** Read at runtime from `Resources/NormcoreAppKey.txt` (one line). The file is in `.gitignore`;
+  never commit it or paste it into docs. No key: the computer says "online not set up", offline play works.
+- **Rooms.** Lobby computer: CREATE (makes a code if none typed) / JOIN connect to room `ext-CODE`;
+  LEAVE disconnects. Quick play: a mode hole while not in a room joins a public quick-match room for
+  that mode (`ext-quick-MODE`, 15 max); after 12 s without a connection it plays offline with AI.
+- **Players.** `NetPlayer` (prefab `Resources/ExtNetPlayer`): Head, LeftHand, RightHand with
+  RealtimeTransforms (your copy follows your rig), voice on the head, and a synced model with name,
+  shell, outfit, role, caught, vote, carried egg and requests. Other people's copies show a turtle or the
+  bird driven by those transforms, with a name tag and a speaking dot. They survive scene loads.
+- **Room state.** `NetRoom` (prefab `Resources/ExtNetRoom`): phase (lobby, vote, match, result), mode, map,
+  round, bird, roster and room-clock times. Only the host writes it: the player with the lowest client
+  id, so another player takes over if the host leaves.
+- **Flow.** Mode hole: the host starts a vote (others send a request). Everyone sees the vote boards and
+  votes; the host picks the winner (ties random), the bird (random) and a start time 6 s ahead; everyone
+  loads the map and the round starts on the room clock. Online matches with 2+ people have no AI.
+  A bird's catch on someone else is sent to them; they pop and everyone sees it. Carried eggs are
+  shared. When a player's round ends the host shows results, then the room goes back to the lobby
+  (quick play rooms start the next vote).
+- **Voice.** Normcore's RealtimeAvatarVoice, made 3D (louder close up, silent past about 22 m).
+  Mute: computer MUTE key, or M in PC mode (remembered).
+- **Prefabs.** Built by Extinction > Build Network Prefabs (also part of Build Everything).
+
 ## Building and checking
 
 - **Extinction > Build Everything**: rebuilds the look, turtle, bird, lobby, the 3 maps and all

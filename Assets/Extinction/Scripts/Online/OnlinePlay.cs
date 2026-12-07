@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using Extinction.Game;
+using Extinction.Lobby;
+using UnityEngine;
+
+namespace Extinction.Online
+{
+    /// <summary>What the room is doing (synced by the room's host).</summary>
+    public enum RoomPhase { Lobby = 0, Vote = 1, Match = 2, Result = 3 }
+
+    /// <summary>
+    /// The game's door to multiplayer. Game code only talks to this class, so everything still compiles
+    /// and plays offline when Normcore isn't in the project or no app key is set. The Normcore side
+    /// (NetService, compiled only with the NORMCORE define) plugs itself in as <see cref="Service"/>.
+    /// </summary>
+    public static class OnlinePlay
+    {
+        public static IOnlineService Service;
+
+        /// <summary>The Normcore app key, read from Resources/NormcoreAppKey.txt (kept out of git). Null if missing.</summary>
+        public static string AppKey
+        {
+            get
+            {
+                if (_keyLoaded) return _key;
+                _keyLoaded = true;
+                var asset = Resources.Load<TextAsset>("NormcoreAppKey");
+                _key = asset != null ? asset.text.Trim() : null;
+                if (string.IsNullOrEmpty(_key)) _key = null;
+                return _key;
+            }
+        }
+        static string _key;
+        static bool _keyLoaded;
+
+        public static bool Available => Service != null && AppKey != null;
+        public static bool InRoom => Service != null && Service.InRoom;
+        /// <summary>In an online match with other people (no AI, roles from the host).</summary>
+        public static bool InMatch => Service != null && Service.InMatch;
+        /// <summary>A short line for the lobby computer.</summary>
+        public static string StatusLine
+        {
+            get
+            {
+                if (Service == null) return "online not set up (no Normcore)";
+                if (AppKey == null) return "online not set up (no app key)";
+                return Service.Status;
+            }
+        }
+
+        public static void JoinPrivate(string code, string playerName)
+        {
+            if (Available) Service.JoinPrivate(code, playerName);
+        }
+
+        public static void Leave() { if (Service != null) Service.Leave(); }
+
+        /// <summary>A lobby mode hole: returns true if multiplayer took it (vote with the room / quick play).</summary>
+        public static bool HandleModeHole(GameMode mode) => Available && Service.HandleModeHole(mode);
+
+        public static bool Muted
+        {
+            get => Service != null && Service.Muted;
+            set { if (Service != null) Service.Muted = value; }
+        }
+    }
+
+    public interface IOnlineService
+    {
+        bool InRoom { get; }
+        bool InMatch { get; }
+        string Status { get; }
+        bool Muted { get; set; }
+        void JoinPrivate(string code, string playerName);
+        void Leave();
+        bool HandleModeHole(GameMode mode);
+
+        // ---- match hooks (called by GameModeManager when InMatch)
+        /// <summary>The local player's role for this match.</summary>
+        Role LocalRole { get; }
+        /// <summary>0-based spawn slot for the local turtle.</summary>
+        int LocalSpawnSlot { get; }
+        /// <summary>Seconds (room clock) until the match intro starts; 0 once everyone should begin.</summary>
+        float SecondsUntilStart { get; }
+        /// <summary>The other people in the match, as participants with visible avatars.</summary>
+        IEnumerable<Participant> RemoteParticipants { get; }
+        /// <summary>The local bird caught a remote turtle.</summary>
+        void ReportCatch(Participant remote);
+        /// <summary>The local player was caught (so everyone pops them).</summary>
+        void ReportLocalCaught();
+        /// <summary>The local player's round is over (the host moves the room on).</summary>
+        void MatchEnded();
+    }
+}

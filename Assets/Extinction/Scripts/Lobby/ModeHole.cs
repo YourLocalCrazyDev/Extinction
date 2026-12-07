@@ -11,15 +11,15 @@ namespace Extinction.Lobby
     }
 
     /// <summary>
-    /// A hole in the lobby floor. Dropping into it starts its mode (offline for now; later it
-    /// will quick-join a public room for that mode).
+    /// A hole in the lobby floor. Dropping into it starts its mode: offline with AI, or online
+    /// (a vote for your room, or quick play in a public room for that mode).
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class ModeHole : MonoBehaviour
     {
         public GameMode mode;
         public Transform spawnPoint;
-        bool _started;
+        float _lastStart = -100f;
 
         void Reset()
         {
@@ -34,8 +34,9 @@ namespace Extinction.Lobby
             if (player == null)
                 return;
 
-            if (_started) return;
-            _started = true;
+            // Once per drop (online you might drop in again later, e.g. when a vote was already going on).
+            if (Time.time - _lastStart < 6f) return;
+            _lastStart = Time.time;
             Extinction.Game.GameSession.StartMode(mode);
         }
     }

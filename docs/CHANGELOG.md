@@ -4,6 +4,25 @@ Every change to the game, newest first, in plain language.
 
 ## 2026-12-07
 
+- **Play starts in the Lobby.** Pressing Play in Unity used to play whatever scene was open (so you could
+  start inside a map instead of the lobby). Now Play always starts in the Lobby, at the spawn under the
+  entry tunnel, and the Lobby is scene 0 in Build Settings (the empty template SampleScene is gone).
+  Until the new map scenes are built, a mode hole loads that mode's own older scene instead of failing.
+- **Multiplayer with Normcore (first pass, written, not yet tried in Unity).** Private rooms from the lobby
+  computer (CREATE makes a 4-letter code, JOIN types one, LEAVE goes offline), quick play when you drop
+  into a mode hole while not in a room (a public room for that mode, up to 15 people; if it can't get
+  online you play with AI as before). Everyone sees everyone's turtle (head and flippers follow the
+  player), name tag, shell colour and outfit. Proximity voice chat with a speaking dot; MUTE key on the
+  computer, M in PC mode. In a room, a mode hole starts a map vote for everybody; the room's host counts
+  the votes, picks one player at random to be the bird, and everyone loads the map and starts together.
+  Catches, caught players and carried eggs are shared. Your Normcore app key lives in
+  `Assets/Extinction/Resources/NormcoreAppKey.txt`, which git ignores (never commit it). Without the key,
+  the computer shows "online not set up" and the game plays offline.
+- **Maps separate from modes, map voting, winding paths, Tunnels map, Shell Shop, bigger heads**
+  (written, not yet rebuilt in Unity): four maps (Jungle, Dunes, Beach, Tunnels) with barriers that make
+  you wind round; a 12-second map vote after a mode hole; cosmetics and the Shell Shop; turtle and bird
+  heads about 1.4x bigger.
+
 - **No legs on any character (design rule).** The bird lost its legs and talons: its body is longer
   and ends in a hem of long tattered feathers that hangs about 0.3 m above the ground, so it drifts
   like a ragged cloak. Its head is still at the same height, so VR feels the same. The pop-apart no
