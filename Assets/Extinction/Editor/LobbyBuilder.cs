@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Extinction.Characters;
+using Extinction.Cosmetics;
 using Extinction.Lobby;
 using Extinction.Movement;
 using Extinction.Player;
@@ -1048,41 +1049,116 @@ namespace Extinction.EditorTools
 
         // ================================================================== cosmetics + display turtles
 
+        /// <summary>
+        /// The SHELL SHOP: a driftwood table and shelf with every cosmetic on its own little pedestal (poke one to
+        /// buy it with seaweed and wear it, poke again to take it off), a sign showing your seaweed, a "mirror"
+        /// turtle that wears whatever you're wearing, and a display turtle showing off an outfit.
+        /// </summary>
         static void BuildCosmeticsStand(Transform level, GameObject turtlePrefab)
         {
             var basePos = OnGround(CosmeticsXZ.x, CosmeticsXZ.z);
             var stand = Group("CosmeticsStand", level, basePos, FaceAwayFromCentre(basePos));
             var drift = new Color(1f, 0.96f, 0.9f);
 
-            MeshObject("TableTop", stand, SaveMesh(MeshKit.Rock(88, new Vector3(2.3f, 0.22f, 1.0f), 0.25f,
+            MeshObject("TableTop", stand, SaveMesh(MeshKit.Rock(88, new Vector3(2.5f, 0.22f, 1.1f), 0.25f,
                     new Color(0.85f, 0.78f, 0.70f), new Color(1.05f, 1f, 0.95f), 0f, 3), "TableTop"),
                 StyleKit.Driftwood, stand.TransformPoint(new Vector3(0f, 0.8f, 0f)), stand.rotation, true);
             foreach (int side in new[] { -1, 1 })
             {
-                MeshObject("TableLeg", stand, SaveMesh(Branch(stand.TransformPoint(new Vector3(0.85f * side, -0.15f, 0f)),
-                        stand.TransformPoint(new Vector3(0.8f * side, 0.75f, 0f)), 0.11f, 0.08f, 0.08f, 70 + side, drift), "TableLeg"),
+                MeshObject("TableLeg", stand, SaveMesh(Branch(stand.TransformPoint(new Vector3(0.9f * side, -0.15f, 0f)),
+                        stand.TransformPoint(new Vector3(0.85f * side, 0.75f, 0f)), 0.11f, 0.08f, 0.08f, 70 + side, drift), "TableLeg"),
                     StyleKit.Driftwood, Vector3.zero, Quaternion.identity, true);
-                MeshObject("SignPost", stand, SaveMesh(Branch(stand.TransformPoint(new Vector3(1.0f * side, -0.2f, 0.45f)),
-                        stand.TransformPoint(new Vector3(0.95f * side, 2.1f, 0.45f)), 0.06f, 0.045f, 0.06f, 80 + side, drift), "StandPost"),
+                MeshObject("SignPost", stand, SaveMesh(Branch(stand.TransformPoint(new Vector3(1.15f * side, -0.2f, 0.45f)),
+                        stand.TransformPoint(new Vector3(1.1f * side, 2.25f, 0.45f)), 0.06f, 0.045f, 0.06f, 80 + side, drift), "StandPost"),
                     StyleKit.Driftwood, Vector3.zero, Quaternion.identity, true);
             }
-            var boardPos = stand.TransformPoint(new Vector3(0f, 1.8f, 0.45f));
-            var board = MeshObject("SignBoard", stand, SaveMesh(MeshKit.RoundedBox(new Vector3(2.0f, 0.5f, 0.08f), 0.035f, 3, Color.white), "CosmeticsBoard"),
-                StyleKit.SignPaint, boardPos, stand.rotation * Quaternion.Euler(0f, 0f, 3f), false);
-            MakeText(board.transform, "Label", "COSMETICS\n<size=60%>coming soon</size>", new Vector3(0f, 0f, -0.05f), Quaternion.identity,
-                1.9f, 0.48f, new Color(0.32f, 0.17f, 0.09f), 2.2f);
+            // A plank shelf across the back for the second row.
+            MeshObject("Shelf", stand, SaveMesh(MeshKit.RoundedBox(new Vector3(2.3f, 0.07f, 0.34f), 0.03f, 2, Color.white), "Shelf"),
+                StyleKit.Wood, stand.TransformPoint(new Vector3(0f, 1.17f, 0.3f)), stand.rotation, true);
 
+            var boardPos = stand.TransformPoint(new Vector3(0f, 1.95f, 0.45f));
+            var board = MeshObject("SignBoard", stand, SaveMesh(MeshKit.RoundedBox(new Vector3(2.2f, 0.5f, 0.08f), 0.035f, 3, Color.white), "CosmeticsBoard"),
+                StyleKit.SignPaint, boardPos, stand.rotation * Quaternion.Euler(0f, 0f, 2f), false);
+            var label = MakeText(board.transform, "Label", "SHELL SHOP", new Vector3(0f, 0f, -0.05f), Quaternion.identity,
+                2.1f, 0.48f, new Color(0.32f, 0.17f, 0.09f), 2.2f);
+            var shopBoard = board.AddComponent<ShopBoard>();
+            shopBoard.label = label;
+
+            // The cosmetics: front row on the table, back row on the shelf.
+            var catalog = AssetDatabase.LoadAssetAtPath<CosmeticCatalog>(CosmeticBuilder.CatalogPath);
+            var items = catalog != null ? catalog.items : new CosmeticItem[0];
+            for (int i = 0; i < items.Length; i++)
+            {
+                bool back = i >= 6;
+                int col = i % 6;
+                var local = new Vector3(-0.95f + col * 0.38f, back ? 1.21f : 0.93f, back ? 0.3f : -0.22f);
+                BuildShopItem(stand, items[i], local, back);
+            }
+
+            // The mirror turtle (wears what you wear) and a display turtle showing an outfit, either side of the table.
             for (int i = 0; i < 2; i++)
             {
                 var t = (GameObject)PrefabUtility.InstantiatePrefab(turtlePrefab, stand);
-                t.name = $"DisplayTurtle_{i}";
-                t.transform.position = stand.TransformPoint(new Vector3(i == 0 ? -0.5f : 0.5f, 0.88f, -0.05f));
-                t.transform.rotation = stand.rotation * Quaternion.Euler(0f, 180f + (i == 0 ? 20f : -20f), 0f);
-                t.transform.localScale = Vector3.one * 0.75f;
+                t.name = i == 0 ? "MirrorTurtle" : "DisplayTurtle";
+                var at = stand.TransformPoint(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.35f));
+                t.transform.position = OnGround(at.x, at.z, 0f);
+                t.transform.rotation = stand.rotation * Quaternion.Euler(0f, 180f + (i == 0 ? 25f : -25f), 0f);
                 var avatar = t.GetComponent<TurtleAvatar>();
-                avatar.SetShellVariant(i + 1);
+                avatar.SetShellVariant(i == 0 ? 0 : 2);
                 avatar.UpdateLimbs();
+                var wearer = t.AddComponent<CosmeticWearer>();
+                if (i == 0)
+                {
+                    wearer.source = CosmeticWearer.Source.LocalPlayer;
+                    MakeText(stand, "MirrorLabel", "YOU", stand.InverseTransformPoint(at) + new Vector3(0f, 1.55f, 0f), Quaternion.identity,
+                        0.6f, 0.2f, new Color(1f, 0.95f, 0.8f), 1.1f);
+                }
+                else wearer.Wear("flower_crown", "shell_shades", "kelp_scarf");
             }
+        }
+
+        static void BuildShopItem(Transform stand, CosmeticItem item, Vector3 local, bool backRow)
+        {
+            if (item == null || item.prefab == null) return;
+            var slotGo = new GameObject("ShopItem_" + item.id);
+            slotGo.transform.SetParent(stand, false);
+            slotGo.transform.localPosition = local;
+            MeshObject("Pedestal", slotGo.transform, SaveMesh(MeshKit.RoundedBox(new Vector3(0.26f, 0.07f, 0.26f), 0.025f, 2, Color.white), "Pedestal"),
+                StyleKit.Wood, slotGo.transform.TransformPoint(new Vector3(0f, 0.035f, 0f)), slotGo.transform.rotation, false);
+
+            // The model, scaled to fit the pedestal and centred on it; it slowly turns.
+            var holder = new GameObject("Display").transform;
+            holder.SetParent(slotGo.transform, false);
+            holder.localPosition = new Vector3(0f, 0.08f, 0f);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(item.prefab, holder);
+            var b = RenderBounds(model);
+            float fit = 0.24f / Mathf.Max(b.size.x, b.size.y, b.size.z, 0.01f);
+            model.transform.localScale = Vector3.one * fit;
+            b = RenderBounds(model);
+            model.transform.position += holder.position - new Vector3(b.center.x, b.min.y, b.center.z);
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) r.gameObject.isStatic = false;
+
+            var box = slotGo.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, 0.18f, 0f);
+            box.size = new Vector3(0.34f, 0.38f, 0.34f);
+            var shop = slotGo.AddComponent<ShopItem>();
+            shop.itemId = item.id;
+            shop.display = holder;
+            var tagPos = backRow ? new Vector3(0f, 0.42f, 0f) : new Vector3(0f, -0.02f, -0.19f);
+            var tagRot = backRow ? Quaternion.identity : Quaternion.Euler(35f, 0f, 0f);
+            shop.priceTag = MakeText(slotGo.transform, "PriceTag", item.displayName, tagPos, tagRot, 0.37f, 0.12f, new Color(1f, 0.95f, 0.82f), 0.42f);
+            shop.priceTag.outlineWidth = 0.25f;
+            shop.priceTag.outlineColor = new Color32(50, 30, 18, 255);
+        }
+
+        static Bounds RenderBounds(GameObject go)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
         }
 
         // ================================================================== floor scatter
@@ -1245,6 +1321,8 @@ namespace Extinction.EditorTools
             avatar.rightHandRotation = rightCtrl;
             avatar.SetShellVariant(0);
             avatar.ApplyLocalVisibility();
+            // Wears what you bought at the shell shop (hats and glasses only cast shadows for you).
+            turtle.AddComponent<CosmeticWearer>().source = CosmeticWearer.Source.LocalPlayer;
             SetLayerRecursively(turtle, playerLayer);
 
             // Fingertips on the flipper tips, for poking keyboard keys in VR.

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Extinction.Characters;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 namespace Extinction.Cosmetics
 {
@@ -58,7 +59,9 @@ namespace Extinction.Cosmetics
         public void Refresh()
         {
             var catalog = CosmeticCatalog.Instance;
+            if (_avatar == null) _avatar = GetComponent<TurtleAvatar>();
             if (catalog == null || _avatar == null) return;
+            if (_worn.Count == 0) ClearStray();
             var want = new Dictionary<CosmeticSlot, CosmeticItem>();
             switch (source)
             {
@@ -90,11 +93,29 @@ namespace Extinction.Cosmetics
                 _worn.TryGetValue(slot, out var current);
                 string id = item != null ? item.id : "";
                 if (current.go != null && current.id == id) continue;
-                if (current.go != null) Destroy(current.go);
+                if (current.go != null) Kill(current.go);
                 _worn.Remove(slot);
                 if (item == null || item.prefab == null) continue;
                 _worn[slot] = (id, Attach(item));
             }
+        }
+
+        /// <summary>Removes cosmetics left on the model from the editor (saved in a scene or prefab), before wearing.</summary>
+        void ClearStray()
+        {
+            foreach (var anchor in new[] { _avatar.head, _avatar.body })
+            {
+                if (anchor == null) continue;
+                for (int i = anchor.childCount - 1; i >= 0; i--)
+                    if (anchor.GetChild(i).name.StartsWith("Cosmetic_")) Kill(anchor.GetChild(i).gameObject);
+            }
+        }
+
+        /// <summary>Destroy that also works in the editor (screenshots, building the lobby's display turtles).</summary>
+        static void Kill(Object o)
+        {
+            if (Application.isPlaying) Destroy(o);
+            else DestroyImmediate(o);
         }
 
         GameObject Attach(CosmeticItem item)
@@ -108,7 +129,7 @@ namespace Extinction.Cosmetics
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one;
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
-            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Kill(c);
             if (_avatar.isLocal && onHead)
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                     r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;

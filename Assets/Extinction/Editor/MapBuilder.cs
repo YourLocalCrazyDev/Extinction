@@ -22,20 +22,27 @@ using Random = System.Random;
 namespace Extinction.EditorTools
 {
     /// <summary>
-    /// Builds the three game-mode maps, all generated from code in the same toon/pixel style as the lobby:
-    ///   PURGE              a jungle island clearing (rocks, hollow logs, tall grass, old ruins) - survive 3:00.
-    ///   EGG STEAL          beach and dunes with three separate nests (one egg each) and the home burrow - 4:00.
-    ///   ESCAPE THE ISLAND  a nest hole at the top of a long beach running down to the ocean - 3 waves.
-    /// Every map gets the player rig (turtle + bird bodies), its mode manager, spawns and a baked navmesh
-    /// for the AI. Textures are projected in world space, so nothing is stretched.
+    /// Builds the four maps, all generated from code in the same toon/pixel style as the lobby. Maps and
+    /// modes are independent: each map scene holds one switched-off mode object per mode it supports
+    /// (with that mode's spawns, goals and props), and its MapInfo switches the chosen one on.
+    ///   JUNGLE   (MapBuilder.Maps.cs)    jungle clearing: ruins, a dry ravine with log bridges, bush walls, rock ridges.
+    ///   DUNES    (MapBuilder.Maps.cs)    dune ridges by the sea, three twig nests, the home burrow.
+    ///   BEACH    (MapBuilder.Maps.cs)    the nest hole and a long beach to the ocean, rock ridges to snake round.
+    ///   TUNNELS  (MapBuilder.Tunnels.cs) burrows dug inside the turtle nest: tunnels, chambers, caverns, an exit to the sea.
+    /// Mode objects: MapBuilder.Modes.cs. Winding-path barriers: MapBuilder.Paths.cs.
+    /// Every map gets the player rig (turtle + bird bodies), a baked navmesh for the AI, and invisible
+    /// walls round the edge. Textures are projected in world space, so nothing is stretched.
     /// Menu: Extinction/Build Game Maps.
     /// </summary>
-    public static class MapBuilder
+    public static partial class MapBuilder
     {
         public const string SceneFolder = "Assets/Extinction/Scenes";
         public const string GameArtPath = "Assets/Extinction/Resources/GameArt.asset";
 
-        public static string ScenePath(GameMode mode) => $"{SceneFolder}/{GameSession.SceneFor(mode)}.unity";
+        public static string ScenePath(GameMap map) => $"{SceneFolder}/{GameSession.SceneFor(map)}.unity";
+
+        /// <summary>The scenes the maps used to be (one per mode); removed on rebuild.</summary>
+        static readonly string[] OldModeScenes = { "Purge", "EggSteal", "EscapeTheIsland" };
 
         static Random _rng;
         static string _prefix;
@@ -56,9 +63,11 @@ namespace Extinction.EditorTools
         {
             if (StyleKit.BirdFeather == null) StyleKit.BuildAll();
             BuildGameArt();
-            BuildPurge();
-            BuildEggSteal();
-            BuildEscape();
+            BuildJungle();
+            BuildDunes();
+            BuildBeach();
+            BuildTunnels();
+            RemoveOldModeScenes();
             AddScenesToBuildSettings();
             AssetDatabase.SaveAssets();
         }
@@ -77,6 +86,7 @@ namespace Extinction.EditorTools
             art.dust = StyleKit.Dust;
             art.ghost = StyleKit.Ghost;
             art.eggGlow = StyleKit.EggGlow;
+            art.voteBoard = StyleKit.SignPaint;
             art.turtlePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TurtleBuilder.PrefabPath) ?? TurtleBuilder.Build();
             art.birdPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BirdBuilder.PrefabPath) ?? BirdBuilder.Build();
             EditorUtility.SetDirty(art);
@@ -86,371 +96,29 @@ namespace Extinction.EditorTools
 
         static void AddScenesToBuildSettings()
         {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            foreach (var mode in new[] { GameMode.Purge, GameMode.EggSteal, GameMode.EscapeTheIsland })
+            var old = OldModeScenes.Select(n => $"{SceneFolder}/{n}.unity").ToList();
+            var scenes = EditorBuildSettings.scenes.Where(s => !old.Contains(s.path)).ToList();
+            foreach (GameMap map in Enum.GetValues(typeof(GameMap)))
             {
-                string path = ScenePath(mode);
+                string path = ScenePath(map);
                 if (scenes.All(s => s.path != path)) scenes.Add(new EditorBuildSettingsScene(path, true));
             }
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        // ================================================================== PURGE: jungle island clearing
-
-        const float PurgeRadius = 27f;
-
-        static float PurgeHeight(float x, float z)
+        /// <summary>Deletes the old one-scene-per-mode maps (and their navmeshes): replaced by the map scenes.</summary>
+        static void RemoveOldModeScenes()
         {
-            float r = Mathf.Sqrt(x * x + z * z);
-            float bumps = (Mathf.PerlinNoise(x * 0.09f + 4.1f, z * 0.09f + 1.3f) - 0.5f) * 1.2f
-                          + (Mathf.PerlinNoise(x * 0.3f + 7.7f, z * 0.3f + 2.2f) - 0.5f) * 0.25f;
-            float hills = Smooth(17f, 30f, r) * (5f + 3f * Mathf.PerlinNoise(x * 0.07f + 9f, z * 0.07f + 3f));
-            return bumps * (0.4f + 0.6f * Smooth(6f, 16f, r)) + hills;
-        }
-
-        static void BuildPurge()
-        {
-            var (scene, level) = BeginMap("Purge", 101, PurgeHeight, new Color(0.62f, 0.78f, 0.62f), new Color(0.86f, 0.9f, 0.7f),
-                new Color(0.42f, 0.5f, 0.32f), new Color(0.78f, 0.88f, 0.74f), 20f, 110f, Quaternion.Euler(58f, -30f, 0f));
-
-            Ground(level, -34f, 34f, -34f, 34f, 136, 136, StyleKit.JungleFloor, (x, y, z) =>
+            foreach (var n in OldModeScenes)
             {
-                float r = Mathf.Sqrt(x * x + z * z);
-                Color c = Color.Lerp(new Color(0.95f, 1.0f, 0.85f), new Color(0.82f, 0.86f, 0.74f), Smooth(10f, 22f, r));
-                c *= 0.92f + 0.16f * Mathf.PerlinNoise(x * 0.2f, z * 0.2f);
-                c.a = 1f;
-                return c;
-            });
-            // Moss carpets in the clearing, so it isn't one flat brown.
-            var moss = Group("MossPatches", level, Vector3.zero);
-            for (int i = 0; i < 10; i++)
-            {
-                float a = Range(0f, Mathf.PI * 2f), r = Range(3f, 15f);
-                var p = OnGround(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0.02f);
-                MeshObject("Moss", moss, Save(MeshKit.Disc(Range(1.4f, 3f), 18, new Color(0.9f, 1f, 0.85f), new Color(0.75f, 0.85f, 0.6f), 0.3f, i), "MossPatch"),
-                    StyleKit.Moss, p, Quaternion.Euler(0f, Range(0f, 360f), 0f), false, castShadows: false);
-            }
-
-            // ---- the ruins: a broken ring of carved pillars and wall stubs on the north side, an arch to run through
-            var ruins = Group("Ruins", level, Vector3.zero);
-            Vector3 ruinCentre = new Vector3(5f, 0f, 9f);
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i / 9f * Mathf.PI * 2f + 0.3f;
-                var xz = ruinCentre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 5.2f;
-                if (i == 2 || i == 6) continue; // gaps where pillars fell
-                Pillar(ruins, OnGround(xz.x, xz.z, -0.2f), Range(1.4f, 3.6f), 100 + i);
-            }
-            Wall(ruins, OnGround(ruinCentre.x - 4.2f, ruinCentre.z - 3.4f, -0.2f), 35f, 4, 1.6f, 7);
-            Wall(ruins, OnGround(ruinCentre.x + 4.6f, ruinCentre.z + 2.6f, -0.2f), -60f, 3, 2.3f, 8);
-            Arch(ruins, OnGround(ruinCentre.x, ruinCentre.z - 5.4f, -0.1f), 10f);
-            // Fallen pillar drums lying in the grass.
-            for (int i = 0; i < 4; i++)
-            {
-                var p = OnGround(ruinCentre.x + Range(-3f, 3f), ruinCentre.z + Range(-2f, 2f), 0.25f);
-                MeshObject("FallenDrum", ruins, Save(MeshKit.RoundedBox(new Vector3(0.75f, 0.6f, 0.75f), 0.12f, 3, Color.white), "Drum"),
-                    StyleKit.Ruin, p, Quaternion.Euler(90f, Range(0f, 360f), Range(-10f, 10f)), true);
-            }
-            // An altar stone in the middle of the ring.
-            MeshObject("Altar", ruins, Save(MeshKit.RoundedBox(new Vector3(1.8f, 0.8f, 1.1f), 0.1f, 3, Color.white), "Altar"),
-                StyleKit.Ruin, OnGround(ruinCentre.x, ruinCentre.z, 0.3f), Quaternion.Euler(0f, 20f, 0f), true);
-
-            // ---- rocks to climb and hide behind
-            var rocks = Group("Rocks", level, Vector3.zero);
-            var rockSpots = new (float x, float z, float s)[]
-            {
-                (-9f, 4f, 3.2f), (-11f, 6f, 1.6f), (-6f, -9f, 2.2f), (11f, -6f, 2.8f), (13f, -4f, 1.4f),
-                (-14f, -4f, 2.4f), (2f, -14f, 2f), (-3f, 13f, 1.8f), (15f, 6f, 2.2f), (-16f, 10f, 3f), (8f, -12f, 1.3f), (-1f, -4f, 1.1f),
-            };
-            for (int i = 0; i < rockSpots.Length; i++)
-                Rock(rocks, rockSpots[i].x, rockSpots[i].z, rockSpots[i].s, 200 + i, 0.6f);
-
-            // ---- hollow logs (crawl through them)
-            var logs = Group("HollowLogs", level, Vector3.zero);
-            HollowLog(logs, -5f, -2f, 30f, 3.4f, 0.75f, 1);
-            HollowLog(logs, 8f, -2f, 110f, 4f, 0.85f, 2);
-            HollowLog(logs, -10f, -11f, 70f, 3f, 0.7f, 3);
-            HollowLog(logs, 12f, 12f, 150f, 3.6f, 0.8f, 4);
-            HollowLog(logs, -12f, 14f, 10f, 3.2f, 0.75f, 5);
-
-            // ---- tall grass patches to hide in
-            var grass = Group("TallGrass", level, Vector3.zero);
-            var patches = new (float x, float z, float r)[] { (-7f, 8f, 2.2f), (3f, -7f, 2.6f), (-13f, 0f, 2f), (10f, 2f, 2f), (-4f, -13f, 2.2f), (14f, -11f, 2f), (0f, 4f, 1.5f), (-16f, -9f, 2f) };
-            LobbyBuilder.MeshPrefix = _prefix;
-            for (int p = 0; p < patches.Length; p++)
-                for (int k = 0; k < 14; k++)
+                AssetDatabase.DeleteAsset($"{SceneFolder}/{n}.unity");
+                AssetDatabase.DeleteAsset($"{SceneFolder}/{n}_NavMesh.asset");
+                foreach (var guid in AssetDatabase.FindAssets(n + "_ t:Mesh", new[] { MeshKit.MeshFolder }))
                 {
-                    float a = Range(0f, Mathf.PI * 2f), r = Mathf.Sqrt(Range(0f, 1f)) * patches[p].r;
-                    float x = patches[p].x + Mathf.Cos(a) * r, z = patches[p].z + Mathf.Sin(a) * r;
-                    LobbyBuilder.BuildGrassTuft(grass, $"TallGrass_{p}_{k}", OnGround(x, z, -0.05f), Range(2.4f, 3.4f));
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (Path.GetFileName(path).StartsWith(n + "_")) AssetDatabase.DeleteAsset(path);
                 }
-
-            // ---- the jungle wall: big trees, palms and ferns all round the edge
-            var jungle = Group("Jungle", level, Vector3.zero);
-            for (int i = 0; i < 22; i++)
-            {
-                float a = i / 22f * Mathf.PI * 2f + Range(-0.1f, 0.1f);
-                float r = Range(19f, 25f);
-                JungleTree(jungle, OnGround(Mathf.Cos(a) * r, Mathf.Sin(a) * r, -0.2f), Range(7f, 11f), 300 + i);
             }
-            for (int i = 0; i < 7; i++)
-            {
-                float a = Range(0f, Mathf.PI * 2f), r = Range(15f, 19f);
-                LobbyBuilder.BuildPalm(jungle, $"Palm_{i}", OnGround(Mathf.Cos(a) * r, Mathf.Sin(a) * r, -0.2f), Range(6f, 8.5f), 600 + i);
-            }
-            for (int i = 0; i < 30; i++)
-            {
-                float a = Range(0f, Mathf.PI * 2f), r = Range(11f, 21f);
-                float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r;
-                LobbyBuilder.BuildFern(jungle, $"Fern_{i}", OnGround(x, z, -0.05f), Range(1.1f, 1.8f));
-            }
-            Scatter(level, 90, 17f, StyleKit.Pebble);
-            Fireflies(level, ruinCentre + Vector3.up * 1.5f, 6f, 16);
-
-            CircleBounds(PurgeRadius, 12f);
-
-            // ---- spawns, mode, player
-            var spawns = Ring("TurtleSpawns", new Vector3(0f, 0f, -9f), 1.6f, 6, Vector3.forward);
-            var birdSpawn = Marker("BirdSpawn", OnGround(0f, 15f, 0.05f), Vector3.back);
-            var centre = Marker("ArenaCentre", OnGround(0f, 0f), Vector3.forward);
-            var mode = new GameObject("Purge Mode").AddComponent<PurgeMode>();
-            FinishMap(scene, level, mode, spawns, birdSpawn, centre);
-        }
-
-        // ================================================================== EGG STEAL: beach and dunes
-
-        public static readonly Vector3[] EggNests = { new Vector3(-20f, 0f, 6f), new Vector3(1f, 0f, 14f), new Vector3(19f, 0f, 3f) };
-        public static readonly Vector3 BurrowXZ = new Vector3(0f, 0f, -19f);
-        const float EggSeaZ = 24f; // the shoreline (north)
-
-        static float EggStealHeight(float x, float z)
-        {
-            // Rolling dunes, highest in the south, sloping down to a flat beach and under the sea in the north.
-            float dunes = Mathf.PerlinNoise(x * 0.06f + 2f, z * 0.08f + 5f) * 2.6f + Mathf.Sin(x * 0.18f + z * 0.05f) * 0.5f;
-            float slope = Mathf.Lerp(2.4f, 0.4f, Smooth(-20f, 16f, z)) - 2.2f * Smooth(18f, 32f, z);
-            float y = slope + dunes * (1f - Smooth(8f, 18f, z));
-            // Flatten round the nests and the burrow entrance so they read clearly.
-            foreach (var n in EggNests) y = Mathf.Lerp(y, NestBase(n), 1f - Smooth(2.5f, 5.5f, Dist(x, z, n)));
-            float b = Dist(x, z, BurrowXZ);
-            y = Mathf.Lerp(y, 1.6f, 1f - Smooth(3f, 6f, b));
-            y -= 1.5f * Mathf.Pow(Mathf.Clamp01(1f - b / 2.2f), 1.5f); // the burrow mouth dips into the sand
-            // The edge of the map rises into high dunes.
-            float edge = Mathf.Max(Smooth(26f, 34f, Mathf.Abs(x)), Smooth(-24f, -32f, z));
-            return y + edge * 5f;
-        }
-
-        static float NestBase(Vector3 n) => n.z > 10f ? 0.9f : 1.3f;
-
-        static void BuildEggSteal()
-        {
-            var (scene, level) = BeginMap("EggSteal", 202, EggStealHeight, new Color(0.56f, 0.66f, 0.88f), new Color(0.96f, 0.74f, 0.55f),
-                new Color(0.82f, 0.64f, 0.46f), StyleKit.FogColor, 30f, 160f, Quaternion.Euler(50f, 40f, 0f));
-
-            Ground(level, -38f, 38f, -36f, 44f, 130, 136, StyleKit.Sand, (x, y, z) =>
-            {
-                Color c = Color.white * (0.95f + 0.08f * Mathf.PerlinNoise(x * 0.15f, z * 0.15f));
-                c = Color.Lerp(c, new Color(0.78f, 0.7f, 0.6f), Smooth(19f, 24f, z)); // wet sand by the water
-                float b = Dist(x, z, BurrowXZ);
-                if (b < 2.4f) c = Color.Lerp(c, new Color(0.22f, 0.15f, 0.1f), Smooth(2.4f, 0.9f, b));
-                c.a = 1f;
-                return c;
-            });
-            Ocean(level, -150f, 150f, EggSeaZ - 2f, 140f, Vector3.forward, -150f);
-
-            // ---- three nests, one egg each
-            var eggs = new List<StealEgg>();
-            for (int i = 0; i < EggNests.Length; i++)
-                eggs.Add(Nest(level, EggNests[i], i));
-
-            // ---- the home burrow: a dark hole in the dunes framed with driftwood, and a painted sign
-            var burrow = Group("HomeBurrow", level, OnGround(BurrowXZ.x, BurrowXZ.z));
-            // A dark mouth over the dip, a little below the rim, so it reads as a hole going down into the dunes.
-            float mouthY = _height(BurrowXZ.x + 1.3f, BurrowXZ.z) - 0.18f;
-            MeshObject("BurrowDark", burrow, Save(MeshKit.Disc(1.35f, 20, Color.white, Color.white, 0.12f, 3), "BurrowDark"),
-                StyleKit.Burrow, new Vector3(BurrowXZ.x, mouthY, BurrowXZ.z), Quaternion.identity, false, castShadows: false);
-            for (int k = 0; k < 7; k++)
-            {
-                float a = k / 7f * Mathf.PI * 2f;
-                Vector3 from = BurrowXZ + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2.4f;
-                Vector3 to = BurrowXZ + new Vector3(Mathf.Cos(a + 0.9f), 0f, Mathf.Sin(a + 0.9f)) * 2.5f;
-                Stick(burrow, OnGround(from.x, from.z, 0.15f), OnGround(to.x, to.z, 0.15f), 0.11f, 0.08f, StyleKit.Driftwood, 40 + k, true);
-            }
-            var home = Marker("Home", OnGround(BurrowXZ.x, BurrowXZ.z, 0.1f), Vector3.forward);
-            home.SetParent(burrow, true);
-            SignBoard(burrow, OnGround(BurrowXZ.x + 2.6f, BurrowXZ.z + 2.4f), Quaternion.Euler(0f, 200f, 0f), "HOME\n<size=60%>BURROW</size>");
-
-            // ---- dune dressing: grass, driftwood, rocks, palms, shells
-            var dress = Group("Dunes", level, Vector3.zero);
-            LobbyBuilder.MeshPrefix = _prefix;
-            for (int i = 0; i < 70; i++)
-            {
-                float x = Range(-30f, 30f), z = Range(-28f, 16f);
-                if (NearAny(x, z, 4.5f)) continue;
-                LobbyBuilder.BuildGrassTuft(dress, $"DuneGrass_{i}", OnGround(x, z, -0.05f), Range(1.2f, 2.2f));
-            }
-            for (int i = 0; i < 10; i++)
-            {
-                float x = Range(-26f, 26f), z = Range(-22f, 20f);
-                if (NearAny(x, z, 4f)) continue;
-                float yaw = Range(0f, 360f), len = Range(2.5f, 5f);
-                Vector3 d = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * len * 0.5f;
-                Stick(dress, OnGround(x - d.x, z - d.z, 0.15f), OnGround(x + d.x, z + d.z, 0.2f), Range(0.18f, 0.3f), 0.12f, StyleKit.Driftwood, 70 + i, true);
-            }
-            var rockSpots = new (float x, float z, float s)[] { (-9f, 19f, 2.4f), (12f, 21f, 2f), (-27f, 15f, 3.2f), (27f, 14f, 2.8f), (-6f, -6f, 1.8f), (9f, -10f, 2.2f), (-15f, -12f, 2f), (17f, -14f, 1.6f) };
-            for (int i = 0; i < rockSpots.Length; i++) Rock(dress, rockSpots[i].x, rockSpots[i].z, rockSpots[i].s, 400 + i, 0.2f);
-            var palmSpots = new (float x, float z)[] { (-24f, -6f), (-12f, 4f), (11f, 8f), (24f, -6f), (-6f, -24f), (8f, -25f), (-30f, -20f), (30f, -18f) };
-            for (int i = 0; i < palmSpots.Length; i++)
-                LobbyBuilder.BuildPalm(dress, $"Palm_{i}", OnGround(palmSpots[i].x, palmSpots[i].z, -0.2f), Range(6f, 9f), 700 + i);
-            Scatter(level, 140, 26f, StyleKit.Pebble);
-
-            RectBounds(-30f, 30f, -27f, EggSeaZ + 6f, 12f);
-
-            var spawns = Ring("TurtleSpawns", BurrowXZ + new Vector3(0f, 0f, 3.6f), 1.5f, 6, Vector3.forward);
-            var birdSpawn = Marker("BirdSpawn", OnGround(EggNests[1].x, EggNests[1].z - 4f, 0.05f), Vector3.back);
-            var centre = Marker("ArenaCentre", OnGround(0f, 2f), Vector3.forward);
-            var mode = new GameObject("Egg Steal Mode").AddComponent<EggStealMode>();
-            mode.eggs = eggs.ToArray();
-            mode.home = home;
-            FinishMap(scene, level, mode, spawns, birdSpawn, centre);
-        }
-
-        static bool NearAny(float x, float z, float within)
-        {
-            foreach (var n in EggNests) if (Dist(x, z, n) < within) return true;
-            return Dist(x, z, BurrowXZ) < within + 1f;
-        }
-
-        /// <summary>A shallow sand nest ringed with twigs, with one glowing egg to steal.</summary>
-        static StealEgg Nest(Transform level, Vector3 xz, int index)
-        {
-            var nest = Group($"Nest_{index}", level, OnGround(xz.x, xz.z));
-            MeshObject("NestMound", nest, Save(MeshKit.Annulus(0.55f, 1.4f, 20, new Color(0.95f, 0.88f, 0.78f), false, 0.12f, index), "NestMound"),
-                StyleKit.Sand, OnGround(xz.x, xz.z, 0.06f), Quaternion.identity, false, castShadows: false);
-            for (int k = 0; k < 12; k++)
-            {
-                float a = k / 12f * Mathf.PI * 2f + Range(-0.1f, 0.1f);
-                float r = Range(0.85f, 1.15f);
-                Vector3 c = xz + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
-                Vector3 t = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)) * Range(0.4f, 0.6f);
-                Stick(nest, OnGround(c.x - t.x, c.z - t.z, Range(0.08f, 0.22f)), OnGround(c.x + t.x, c.z + t.z, Range(0.08f, 0.25f)),
-                    0.035f, 0.025f, StyleKit.Driftwood, 900 + index * 20 + k, false);
-            }
-            var eggGo = new GameObject("StealEgg");
-            eggGo.transform.SetParent(nest, false);
-            eggGo.transform.position = OnGround(xz.x, xz.z, 0.32f);
-            eggGo.AddComponent<MeshFilter>().sharedMesh = Save(LobbyBuilder.EggMesh(new Vector3(0.42f, 0.55f, 0.42f), 3), "StealEgg");
-            eggGo.AddComponent<MeshRenderer>().sharedMaterial = StyleKit.EggGlow;
-            var col = eggGo.AddComponent<SphereCollider>();
-            col.isTrigger = true;
-            col.radius = 0.4f;
-            var egg = eggGo.AddComponent<StealEgg>();
-            egg.nest = nest;
-            var light = new GameObject("EggLight").AddComponent<Light>();
-            light.transform.SetParent(eggGo.transform, false);
-            light.transform.localPosition = Vector3.up * 0.5f;
-            light.type = LightType.Point;
-            light.color = new Color(1f, 0.9f, 0.55f);
-            light.range = 3f;
-            light.intensity = 1.2f;
-            light.shadows = LightShadows.None;
-            return egg;
-        }
-
-        // ================================================================== ESCAPE THE ISLAND: nest hole -> long beach -> ocean
-
-        const float EscapeHalfWidth = 13f;
-        const float EscapeWaterZ = 58f;
-        const float NestHoleRadius = 4.2f;
-
-        static float EscapeHeight(float x, float z)
-        {
-            // The beach slopes gently from the nest (z = 0) down under the sea.
-            float y = 2.3f - Mathf.Max(0f, z) * 0.04f;
-            if (z < 0f) y += Smooth(0f, -12f, z) * 2.5f; // dunes behind the nest
-            y += (Mathf.PerlinNoise(x * 0.12f + 1f, z * 0.12f + 6f) - 0.5f) * 0.5f * (1f - Smooth(EscapeWaterZ - 6f, EscapeWaterZ, z));
-            // Ripples in the wet sand near the water.
-            y += Mathf.Sin(z * 2.4f + x * 0.3f) * 0.03f * Smooth(EscapeWaterZ - 10f, EscapeWaterZ - 4f, z);
-            // Dunes along both sides of the run.
-            y += Smooth(EscapeHalfWidth - 4f, EscapeHalfWidth + 2f, Mathf.Abs(x)) * (2.8f + Mathf.PerlinNoise(z * 0.08f, x * 0.1f) * 1.5f);
-            // The nest hole the turtles hatch in.
-            float d = Mathf.Sqrt(x * x + z * z);
-            y -= 1.4f * Mathf.Pow(Mathf.Clamp01(1f - (d / NestHoleRadius) * (d / NestHoleRadius)), 1.2f);
-            y += 0.35f * Mathf.Exp(-Mathf.Pow((d - NestHoleRadius - 0.4f) / 0.6f, 2f)); // heaped rim
-            return y;
-        }
-
-        static void BuildEscape()
-        {
-            var (scene, level) = BeginMap("EscapeTheIsland", 303, EscapeHeight, new Color(0.56f, 0.66f, 0.88f), new Color(0.98f, 0.76f, 0.56f),
-                new Color(0.82f, 0.64f, 0.46f), StyleKit.FogColor, 40f, 180f, Quaternion.Euler(38f, 160f, 0f));
-
-            Ground(level, -26f, 26f, -22f, 92f, 64, 228, StyleKit.Sand, (x, y, z) =>
-            {
-                Color c = Color.white * (0.95f + 0.08f * Mathf.PerlinNoise(x * 0.15f, z * 0.15f));
-                c = Color.Lerp(c, new Color(0.76f, 0.68f, 0.58f), Smooth(EscapeWaterZ - 9f, EscapeWaterZ - 2f, z));
-                float d = Mathf.Sqrt(x * x + z * z);
-                if (d < NestHoleRadius + 0.3f) c = Color.Lerp(c, new Color(0.58f, 0.44f, 0.32f), Smooth(NestHoleRadius + 0.3f, 1.5f, d));
-                c.a = 1f;
-                return c;
-            });
-            Ocean(level, -150f, 150f, EscapeWaterZ - 1f, 140f, Vector3.forward, -100f);
-
-            // ---- the nest: hatched egg shells round the hole
-            var nest = Group("NestHole", level, OnGround(0f, 0f));
-            for (int i = 0; i < 6; i++)
-            {
-                float a = i / 6f * Mathf.PI * 2f + 0.4f;
-                var p = OnGround(Mathf.Cos(a) * 2.2f, Mathf.Sin(a) * 2.2f, 0.05f);
-                MeshObject("EggShellHalf", nest, Save(HalfShell(new Vector3(0.6f, 0.75f, 0.6f)), "ShellHalf"), StyleKit.EggShell, p,
-                    Quaternion.Euler(Range(100f, 160f), Range(0f, 360f), 0f), false);
-            }
-            SignBoard(nest, OnGround(-3.2f, 5.2f), Quaternion.Euler(0f, -12f, 0f), "TO THE\nSEA  ^");
-
-            // ---- the run: driftwood, rocks, seaweed piles and tide pools to dodge round
-            var beach = Group("Beach", level, Vector3.zero);
-            var rocks = new (float x, float z, float s)[] { (-6f, 14f, 1.8f), (5f, 19f, 2.4f), (-3f, 30f, 1.6f), (7f, 36f, 2f), (-8f, 42f, 2.6f), (2f, 47f, 1.4f), (10f, 52f, 2.2f), (-11f, 24f, 2f) };
-            for (int i = 0; i < rocks.Length; i++) Rock(beach, rocks[i].x, rocks[i].z, rocks[i].s, 500 + i, 0.1f);
-            var logs = new (float x, float z, float yaw, float len)[] { (3f, 10f, 70f, 4f), (-7f, 21f, 100f, 5f), (6f, 27f, 80f, 3.5f), (-2f, 38f, 110f, 4.5f), (-6f, 50f, 60f, 3.5f), (4f, 43f, 20f, 3f) };
-            for (int i = 0; i < logs.Length; i++)
-            {
-                Vector3 d = Quaternion.Euler(0f, logs[i].yaw, 0f) * Vector3.forward * logs[i].len * 0.5f;
-                Stick(beach, OnGround(logs[i].x - d.x, logs[i].z - d.z, 0.2f), OnGround(logs[i].x + d.x, logs[i].z + d.z, 0.25f),
-                    Range(0.24f, 0.34f), 0.16f, StyleKit.Driftwood, 80 + i, true);
-            }
-            for (int i = 0; i < 16; i++)
-                SeaweedPile(beach, Range(-10f, 10f), Range(12f, EscapeWaterZ - 3f), 1000 + i);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = Range(-9f, 9f), z = Range(20f, 50f);
-                MeshObject("TidePool", beach, Save(MeshKit.Disc(Range(0.9f, 1.6f), 16, Color.white, Color.white, 0.25f, i), "TidePool"),
-                    StyleKit.Water, OnGround(x, z, 0.04f), Quaternion.Euler(0f, Range(0f, 360f), 0f), false, castShadows: false);
-            }
-            LobbyBuilder.MeshPrefix = _prefix;
-            for (int i = 0; i < 60; i++)
-            {
-                float side = i % 2 == 0 ? -1f : 1f;
-                float x = side * Range(EscapeHalfWidth - 4f, EscapeHalfWidth + 3f), z = Range(-8f, EscapeWaterZ - 8f);
-                LobbyBuilder.BuildGrassTuft(beach, $"DuneGrass_{i}", OnGround(x, z, -0.05f), Range(1.3f, 2.2f));
-            }
-            for (int i = 0; i < 12; i++)
-            {
-                float side = i % 2 == 0 ? -1f : 1f;
-                float z = Range(-6f, EscapeWaterZ - 14f);
-                LobbyBuilder.BuildPalm(beach, $"Palm_{i}", OnGround(side * Range(EscapeHalfWidth + 0.5f, EscapeHalfWidth + 6f), z, -0.2f), Range(6f, 9.5f), 800 + i);
-            }
-            Scatter(level, 160, 0f, StyleKit.Pebble, -EscapeHalfWidth + 2f, EscapeHalfWidth - 2f, 6f, EscapeWaterZ - 1f);
-
-            RectBounds(-EscapeHalfWidth - 2f, EscapeHalfWidth + 2f, -9f, EscapeWaterZ + 14f, 14f);
-
-            var spawns = Ring("TurtleSpawns", Vector3.zero, 1.6f, 6, Vector3.forward);
-            var birdSpawn = Marker("BirdSpawn", OnGround(0f, 30f, 0.05f), Vector3.back);
-            var centre = Marker("ArenaCentre", OnGround(0f, 28f), Vector3.forward);
-            var waterLine = Marker("WaterLine", new Vector3(0f, 0f, EscapeWaterZ), Vector3.forward);
-            var nestMarker = Marker("Nest", OnGround(0f, 0f), Vector3.forward);
-            var mode = new GameObject("Escape Mode").AddComponent<EscapeMode>();
-            mode.waterLine = waterLine;
-            mode.nest = nestMarker;
-            FinishMap(scene, level, mode, spawns, birdSpawn, centre);
         }
 
         // ================================================================== map scaffolding
@@ -508,7 +176,11 @@ namespace Extinction.EditorTools
             return (scene, level);
         }
 
-        static void FinishMap(UnityEngine.SceneManagement.Scene scene, Transform level, GameModeManager mode, Transform[] spawns, Transform birdSpawn, Transform centre)
+        /// <summary>
+        /// Bakes the navmesh, adds the player rig at the first mode's first spawn, wires every mode object to it
+        /// (switched off; MapInfo turns the chosen one on), adds MapInfo and saves the scene.
+        /// </summary>
+        static void FinishMap(UnityEngine.SceneManagement.Scene scene, Transform level, GameMap map, params GameModeManager[] modes)
         {
             // Navmesh for the AI, from the level's colliders (the invisible bounds are outside Level on purpose).
             var surface = level.gameObject.AddComponent<NavMeshSurface>();
@@ -522,17 +194,21 @@ namespace Extinction.EditorTools
             else Debug.LogWarning($"[Extinction] {_prefix}: navmesh bake produced nothing.");
 
             var art = AssetDatabase.LoadAssetAtPath<GameArt>(GameArtPath) ?? BuildGameArt();
-            var role = BuildPlayer(spawns[0], art);
+            var role = BuildPlayer(modes[0].turtleSpawns[0], art);
 
-            mode.localRig = role;
-            mode.turtleSpawns = spawns;
-            mode.birdSpawn = birdSpawn;
-            mode.arenaCentre = centre;
+            foreach (var mode in modes)
+            {
+                mode.localRig = role;
+                mode.gameObject.SetActive(false);
+            }
+            var info = new GameObject("Map Info").AddComponent<MapInfo>();
+            info.map = map;
+            info.modes = modes;
 
-            string path = ScenePath(mode.Mode);
+            string path = ScenePath(map);
             Directory.CreateDirectory(SceneFolder);
             EditorSceneManager.SaveScene(scene, path);
-            Debug.Log($"[Extinction] {GameSession.Title(mode.Mode)} map built at {path}");
+            Debug.Log($"[Extinction] {GameSession.MapTitle(map)} map built at {path} (modes: {string.Join(", ", modes.Select(m => GameSession.Title(m.Mode)))})");
         }
 
         /// <summary>The lobby's player rig, plus the bird body, the role switcher and the participant.</summary>
@@ -1045,69 +721,159 @@ namespace Extinction.EditorTools
                 Object.DestroyImmediate(studio);
             }
 
-            // ---- the maps
-            MapShots(GameMode.Purge, art,
-                overview: (new Vector3(-22f, 26f, -30f), new Vector3(2f, 0f, 2f)),
+            // ---- the maps: overview, gameplay view and route shots of each (positions are offsets above the ground)
+            MapShots(GameMap.Jungle, art,
+                overview: (new Vector3(-22f, 30f, -32f), new Vector3(0f, 0f, 0f)),
                 gameplay: (new Vector3(-1.5f, 1.55f, -10.5f), new Vector3(3f, 1.2f, 4f)),
-                turtles: new[] { new Vector3(-2.2f, 0f, -6f), new Vector3(1.8f, 0f, -4.5f), new Vector3(-6f, 0f, 1f) },
+                turtles: new[] { new Vector3(-2.2f, 0f, -6f), new Vector3(1.8f, 0f, -4.5f), new Vector3(-6f, 0f, 6f) },
                 birdAt: new Vector3(3.5f, 0f, 1.5f),
                 extra: new (string, Vector3, Vector3)[]
                 {
-                    ("purge_ruins", new Vector3(-1f, 2.2f, -2f), new Vector3(6f, 1.5f, 10f)),
-                    ("purge_hollow_log_and_grass", new Vector3(-8f, 1.4f, -6f), new Vector3(-4.5f, 0.6f, -1.5f)),
+                    ("jungle_top_down_routes", new Vector3(0.1f, 46f, 0f), new Vector3(0f, 0f, 0.5f)),
+                    ("jungle_ravine_and_bridge", new Vector3(-11f, 2.6f, -1.5f), new Vector3(-17f, 0f, -4.5f)),
+                    ("jungle_ruins", new Vector3(-1f, 2.2f, -2f), new Vector3(6f, 1.5f, 10f)),
+                    ("jungle_bush_wall_and_log", new Vector3(-7f, 1.6f, 6f), new Vector3(-11.6f, 0.8f, 12.2f)),
                 });
-            MapShots(GameMode.EggSteal, art,
-                overview: (new Vector3(0f, 30f, -44f), new Vector3(0f, 0f, 2f)),
+            MapShots(GameMap.Dunes, art,
+                overview: (new Vector3(0f, 32f, -46f), new Vector3(0f, 0f, 2f)),
                 gameplay: (new Vector3(-1f, 2.9f, -14f), new Vector3(1f, 1.4f, 8f)),
-                turtles: new[] { new Vector3(-1.5f, 0f, -10f), new Vector3(2.5f, 0f, -6f) },
-                birdAt: EggNests[1] + new Vector3(-2f, 0f, -2.5f),
+                turtles: new[] { new Vector3(-1.5f, 0f, -12f), new Vector3(3.5f, 0f, -6f) },
+                birdAt: DuneNests[1] + new Vector3(-2f, 0f, -2.5f),
                 extra: new (string, Vector3, Vector3)[]
                 {
-                    ("eggsteal_nest_closeup", EggNests[0] + new Vector3(2.5f, 2.6f, -3.5f), EggNests[0] + new Vector3(0f, 1f, 0f)),
-                    ("eggsteal_home_burrow", BurrowXZ + new Vector3(3f, 3.4f, 6f), BurrowXZ + new Vector3(0f, 1.2f, 0f)),
+                    ("dunes_top_down_routes", new Vector3(0.1f, 50f, 0f), new Vector3(0f, 0f, 0.5f)),
+                    ("dunes_ridges_and_gaps", new Vector3(-6f, 3.5f, -17f), new Vector3(3f, 1f, -6f)),
+                    ("dunes_nest_closeup", DuneNests[0] + new Vector3(2.5f, 2.6f, -3.5f), DuneNests[0] + new Vector3(0f, 1f, 0f)),
+                    ("dunes_home_burrow", DuneBurrow + new Vector3(3f, 3.4f, 6f), DuneBurrow + new Vector3(0f, 1.2f, 0f)),
                 });
-            MapShots(GameMode.EscapeTheIsland, art,
-                overview: (new Vector3(20f, 24f, -14f), new Vector3(0f, 0f, 30f)),
+            MapShots(GameMap.Beach, art,
+                overview: (new Vector3(22f, 26f, -14f), new Vector3(0f, 0f, 30f)),
                 gameplay: (new Vector3(0.5f, 3.2f, 3.5f), new Vector3(0f, 1.2f, 30f)),
-                turtles: new[] { new Vector3(-2f, 0f, 9f), new Vector3(2.4f, 0f, 13f), new Vector3(-0.5f, 0f, 17f) },
-                birdAt: new Vector3(1f, 0f, 24f),
+                turtles: new[] { new Vector3(-2f, 0f, 8f), new Vector3(5f, 0f, 17f), new Vector3(-10f, 0f, 19f) },
+                birdAt: new Vector3(1f, 0f, 28f),
                 extra: new (string, Vector3, Vector3)[]
                 {
-                    ("escape_nest_hole", new Vector3(3f, 4.5f, -5f), new Vector3(0f, 1f, 1f)),
-                    ("escape_reaching_the_sea", new Vector3(-4f, 2.2f, EscapeWaterZ - 14f), new Vector3(0f, 0.3f, EscapeWaterZ + 4f)),
+                    ("beach_top_down_routes", new Vector3(0.1f, 58f, 26f), new Vector3(0f, 0f, 26.5f)),
+                    ("beach_nest_hole", new Vector3(3f, 4.5f, -5f), new Vector3(0f, 1f, 1f)),
+                    ("beach_snaking_run", new Vector3(-3f, 2.4f, 18f), new Vector3(-10f, 1f, 30f)),
+                    ("beach_reaching_the_sea", new Vector3(-4f, 2.2f, BeachWaterZ - 14f), new Vector3(0f, 0.3f, BeachWaterZ + 4f)),
                 });
+            TunnelShots(art);
             Debug.Log("[Extinction] Bird and map screenshots saved to " + ScreenshotTaker.Folder);
         }
 
-        static void MapShots(GameMode mode, GameArt art, (Vector3 pos, Vector3 look) overview, (Vector3 pos, Vector3 look) gameplay,
-            Vector3[] turtles, Vector3 birdAt, (string name, Vector3 pos, Vector3 look)[] extra)
+        static List<GameObject> OpenMapForShots(GameMap map)
         {
-            EditorSceneManager.OpenScene(ScenePath(mode), OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(ScenePath(map), OpenSceneMode.Single);
             Object.FindFirstObjectByType<StyleEnvironment>()?.Apply();
-            string key = GameSession.SceneFor(mode).ToLowerInvariant();
-            // Hide the local player rig's bodies (they sit at the spawn), pose some creatures instead.
+            // Hide the local player rig's bodies (they sit at the spawn); show the first mode's props (nests, signs).
             foreach (var name in new[] { "Local Turtle", "Local Bird" })
             {
                 var go = GameObject.Find(name);
                 if (go != null) go.SetActive(false);
             }
-            var posed = new List<GameObject>();
+            var info = Object.FindFirstObjectByType<MapInfo>();
+            if (info != null && info.modes.Length > 0) info.modes[0].gameObject.SetActive(true);
+            return new List<GameObject>();
+        }
+
+        static void Pose(List<GameObject> posed, GameArt art, Vector3[] turtles, Vector3 birdAt, Func<Vector3, Vector3> place)
+        {
             for (int i = 0; i < turtles.Length; i++)
             {
-                var t = Object.Instantiate(art.turtlePrefab, Ground(turtles[i]), Quaternion.LookRotation(birdAt - turtles[i] + Vector3.forward * 0.01f) * Quaternion.Euler(0f, 160f + i * 15f, 0f));
+                var t = Object.Instantiate(art.turtlePrefab, place(turtles[i]), Quaternion.LookRotation(birdAt - turtles[i] + Vector3.forward * 0.01f) * Quaternion.Euler(0f, 160f + i * 15f, 0f));
                 var a = t.GetComponent<TurtleAvatar>();
                 a.SetShellVariant(i + 1);
                 a.UpdateLimbs();
                 posed.Add(t);
             }
-            var bird = Object.Instantiate(art.birdPrefab, Ground(birdAt), Quaternion.LookRotation(turtles[0] - birdAt));
-            posed.Add(bird);
+            posed.Add(Object.Instantiate(art.birdPrefab, place(birdAt), Quaternion.LookRotation(turtles[0] - birdAt)));
+        }
 
+        static void MapShots(GameMap map, GameArt art, (Vector3 pos, Vector3 look) overview, (Vector3 pos, Vector3 look) gameplay,
+            Vector3[] turtles, Vector3 birdAt, (string name, Vector3 pos, Vector3 look)[] extra)
+        {
+            var posed = OpenMapForShots(map);
+            string key = GameSession.SceneFor(map).ToLowerInvariant();
+            Pose(posed, art, turtles, birdAt, Ground);
             ScreenshotTaker.Shot(MapFolder, $"{key}_overview", overview.pos, overview.look, 60f);
             ScreenshotTaker.Shot(MapFolder, $"{key}_gameplay_view", Ground(gameplay.pos), Ground(gameplay.look), 75f);
             foreach (var (name, pos, look) in extra)
-                ScreenshotTaker.Shot(MapFolder, name, Ground(pos), Ground(look), 70f);
+            {
+                bool topDown = name.Contains("top_down");
+                ScreenshotTaker.Shot(MapFolder, name, topDown ? pos : Ground(pos), topDown ? look : Ground(look), topDown ? 62f : 70f);
+            }
             foreach (var go in posed) Object.DestroyImmediate(go);
+        }
+
+        /// <summary>The tunnels: a cut-away plan from above (roof hidden, solid earth sliced off), the cliff and beach, and views inside.</summary>
+        static void TunnelShots(GameArt art)
+        {
+            var posed = OpenMapForShots(GameMap.Tunnels);
+            Vector3 Floor(Vector3 p) => new Vector3(p.x, TunnelsHeight(p.x, p.z) + p.y, p.z);
+            CaveRoom Room(string n) => Rooms.First(r => r.name == n);
+            Vector3 At(string n, float dx = 0f, float up = 0f, float dz = 0f) { var r = Room(n); return new Vector3(r.c.x + dx, up, r.c.y + dz); }
+
+            Pose(posed, art, new[] { At("GreatCavern", -2f, 0f, -3f), At("GreatCavern", 2f, 0f, -5f), At("NestChamber", 1f) }, At("GreatCavern", 3f, 0f, 3f), Floor);
+
+            // Cut-away plan: hide the roof and slice the solid earth off with the camera's near plane.
+            var ceiling = GameObject.Find("Level/Ceiling");
+            if (ceiling != null) ceiling.SetActive(false);
+            CutawayShot("tunnels_overview", new Vector3(0f, 0f, 4f), 46f, 12.5f);
+            if (ceiling != null) ceiling.SetActive(true);
+
+            ScreenshotTaker.Shot(MapFolder, "tunnels_cliff_and_exit", new Vector3(14f, 9f, 56f), new Vector3(8f, 7.5f, 38f), 70f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_gameplay_view", Floor(At("NestChamber", -1f, 1.5f, -3f)), Floor(At("NestChamber", 0f, 1.6f, 4f)), 80f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_great_cavern", Floor(At("GreatCavern", 3f, 2.2f, -8f)), Floor(At("GreatCavern", -2f, 2f, 3f)), 80f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_mushroom_cavern", Floor(At("MushroomCavern", -5f, 1.8f, -3f)), Floor(At("MushroomCavern", 3f, 1.5f, 2f)), 80f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_winding_tunnel", Floor(new Vector3(-10f, 1.5f, 24.5f)), Floor(new Vector3(-3f, 1.5f, 22.4f)), 80f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_egg_chamber", Floor(At("EggChamberWest", 3f, 1.6f, -2f)), Floor(At("EggChamberWest", -1f, 0.8f, 0f)), 80f);
+            ScreenshotTaker.Shot(MapFolder, "tunnels_climb_to_the_ledge", Floor(At("GreatCavern", 0f, 1.6f, 2f)), Floor(At("Ledge", 0f, 1.2f, 0f)), 80f);
+            foreach (var go in posed) Object.DestroyImmediate(go);
+        }
+
+        /// <summary>A straight-down orthographic shot that only draws what's below `cutY` (the near plane slices the rest off).</summary>
+        static void CutawayShot(string name, Vector3 centre, float halfSize, float cutY)
+        {
+            var go = new GameObject("CutawayCamera");
+            try
+            {
+                const float camY = 120f;
+                go.transform.SetPositionAndRotation(new Vector3(centre.x, camY, centre.z), Quaternion.Euler(90f, 0f, 0f));
+                var cam = go.AddComponent<Camera>();
+                cam.orthographic = true;
+                cam.orthographicSize = halfSize;
+                cam.nearClipPlane = camY - cutY;
+                cam.farClipPlane = camY + 20f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.16f, 0.11f, 0.09f);
+                var data = go.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                data.renderPostProcessing = true;
+                const int w = 1400, h = 1400;
+                var rt = new RenderTexture(w, h, 24, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_SRGB);
+                cam.targetTexture = rt;
+                bool fog = RenderSettings.fog;
+                RenderSettings.fog = false;
+                cam.Render();
+                cam.Render();
+                RenderSettings.fog = fog;
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prev;
+                cam.targetTexture = null;
+                Directory.CreateDirectory(MapFolder);
+                File.WriteAllBytes(Path.Combine(MapFolder, name + ".png"), tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                rt.Release();
+                Object.DestroyImmediate(rt);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         /// <summary>Raises a point (whose y is a height above the ground) onto the ground of the open map.</summary>

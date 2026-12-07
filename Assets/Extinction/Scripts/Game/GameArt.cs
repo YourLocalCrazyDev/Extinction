@@ -14,6 +14,8 @@ namespace Extinction.Game
         public Material eggGlow;
         public GameObject turtlePrefab;
         public GameObject birdPrefab;
+        [Tooltip("The painted board material used for the map vote.")]
+        public Material voteBoard;
 
         static GameArt _instance;
         public static GameArt Instance => _instance != null ? _instance : (_instance = Resources.Load<GameArt>("GameArt"));

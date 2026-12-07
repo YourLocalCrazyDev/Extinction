@@ -11,8 +11,8 @@ using UnityEngine.AI;
 namespace Extinction.EditorTools
 {
     /// <summary>
-    /// Automatic smoke test of the game modes: plays each map in PC mode, once as a turtle and once as the
-    /// bird, at 4x speed, and logs what happens (round state, clock, AI on the navmesh and moving, catches,
+    /// Automatic smoke test of the game modes: plays every mode on every map that supports it as a turtle,
+    /// and each mode once as the bird on its first map, in PC mode at 4x speed, and logs what happens (round state, clock, AI on the navmesh and moving, catches,
     /// eggs, waves). Lines start with "[PlayTest]". Menu: Extinction/Play Test All Modes.
     /// Batch: -executeMethod Extinction.EditorTools.PlayTest.RunBatch (no -quit; it exits by itself).
     /// </summary>
@@ -21,7 +21,7 @@ namespace Extinction.EditorTools
     {
         const string QueueKey = "Extinction.PlayTest.Queue";
         const string BatchKey = "Extinction.PlayTest.Batch";
-        const float RunSeconds = 40f; // real seconds per run (x4 speed = 160 game seconds)
+        const float RunSeconds = 30f; // real seconds per run (x4 speed = 120 game seconds)
 
         static float _startedAt;
         static readonly Dictionary<Participant, Vector3> StartPos = new Dictionary<Participant, Vector3>();
@@ -43,8 +43,11 @@ namespace Extinction.EditorTools
         {
             var runs = new List<string>();
             foreach (var mode in new[] { GameMode.Purge, GameMode.EggSteal, GameMode.EscapeTheIsland })
-                foreach (var role in new[] { "Turtle", "Bird" })
-                    runs.Add($"{mode}|{role}");
+            {
+                var maps = GameSession.MapsFor(mode);
+                foreach (var map in maps) runs.Add($"{mode}|{map}|Turtle");
+                runs.Add($"{mode}|{maps[0]}|Bird");
+            }
             SessionState.SetString(QueueKey, string.Join(";", runs));
             SessionState.SetBool(BatchKey, batch);
             EditorPrefs.SetBool(DesktopRig.EditorPrefKey, true);
@@ -57,6 +60,7 @@ namespace Extinction.EditorTools
             if (string.IsNullOrEmpty(queue))
             {
                 Debug.Log("[PlayTest] All runs done.");
+                SessionState.EraseString(MapInfo.EditorModeKey);
                 if (SessionState.GetBool(BatchKey, false)) EditorApplication.Exit(0);
                 return;
             }
@@ -67,8 +71,10 @@ namespace Extinction.EditorTools
             SessionState.SetString("Extinction.PlayTest.Current", run);
             var parts = run.Split('|');
             var mode = (GameMode)System.Enum.Parse(typeof(GameMode), parts[0]);
-            EditorSceneManager.OpenScene(MapBuilder.ScenePath(mode), OpenSceneMode.Single);
-            Debug.Log($"[PlayTest] ===== {GameSession.Title(mode)} as {parts[1].ToUpperInvariant()} =====");
+            var map = (GameMap)System.Enum.Parse(typeof(GameMap), parts[1]);
+            SessionState.SetString(MapInfo.EditorModeKey, mode.ToString()); // MapInfo switches this mode on
+            EditorSceneManager.OpenScene(MapBuilder.ScenePath(map), OpenSceneMode.Single);
+            Debug.Log($"[PlayTest] ===== {GameSession.Title(mode)} on {GameSession.MapTitle(map)} as {parts[2].ToUpperInvariant()} =====");
             EditorApplication.EnterPlaymode();
         }
 

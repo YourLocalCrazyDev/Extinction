@@ -36,6 +36,7 @@ namespace Extinction.EditorTools
             Clean(ModelFolder);
             TakeLobbyShots();
             TakeModelShots();
+            TakeCosmeticShots();
             Debug.Log("[Extinction] Screenshots saved to " + Folder);
         }
 
@@ -74,6 +75,23 @@ namespace Extinction.EditorTools
             float holeTop = LobbyBuilder.Height(holeXZ.x, holeXZ.z, false);
             Shot(LobbyFolder, "11_mode_hole_closeup", new Vector3(holeXZ.x + 0.6f, holeTop + 1.9f, holeXZ.z - 2.6f),
                 new Vector3(holeXZ.x, holeTop - 1.2f, holeXZ.z), 60f);
+
+            // The shell shop, from where you'd stand to use it.
+            var stand = GameObject.Find("Level/CosmeticsStand");
+            if (stand != null)
+            {
+                var st = stand.transform;
+                Shot(LobbyFolder, "12_shell_shop", st.TransformPoint(new Vector3(0.3f, 1.55f, -2.2f)), st.TransformPoint(new Vector3(0f, 1.05f, 0f)), 70f);
+                Shot(LobbyFolder, "13_shell_shop_items_closeup", st.TransformPoint(new Vector3(0f, 1.45f, -1.1f)), st.TransformPoint(new Vector3(0f, 1.0f, 0.05f)), 70f);
+            }
+
+            // The map vote you get after dropping into the PURGE hole (a preview, mid-vote).
+            var purgeHole = LobbyBuilder.Holes[0].xz;
+            var head = new Vector3(purgeHole.x, LobbyBuilder.Height(purgeHole.x, purgeHole.z, false) + 1.5f, purgeHole.z - 1.6f);
+            var vote = Extinction.Game.MapVote.Preview(Extinction.Lobby.GameMode.Purge, Extinction.Game.GameSession.MapsFor(Extinction.Lobby.GameMode.Purge),
+                head, Vector3.forward, Extinction.Game.GameMap.Tunnels);
+            Shot(LobbyFolder, "14_map_vote", head + new Vector3(0f, 0.05f, -0.35f), head + new Vector3(0f, 0.05f, 1.2f), 80f);
+            Object.DestroyImmediate(vote.gameObject);
         }
 
         // ------------------------------------------------------------------ models on a plain backdrop
@@ -151,6 +169,65 @@ namespace Extinction.EditorTools
             {
                 Object.DestroyImmediate(studio);
             }
+        }
+
+        /// <summary>Every cosmetic on a turtle (from the angle that shows it best), plus a few full outfits.</summary>
+        static void TakeCosmeticShots()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<Extinction.Cosmetics.CosmeticCatalog>(CosmeticBuilder.CatalogPath);
+            if (catalog == null) return;
+            string folder = Path.Combine(Folder, "cosmetics");
+            Clean(folder);
+            var studio = new GameObject("ScreenshotStudio");
+            try
+            {
+                var floor = new GameObject("StudioFloor");
+                floor.transform.SetParent(studio.transform, false);
+                floor.transform.position = Studio;
+                floor.AddComponent<MeshFilter>().sharedMesh = MeshKit.Disc(60f, 48, Color.white, Color.white);
+                floor.AddComponent<MeshRenderer>().sharedMaterial = StyleKit.Backdrop != null
+                    ? StyleKit.Backdrop
+                    : AssetDatabase.LoadAssetAtPath<Material>(StyleKit.MaterialFolder + "/Backdrop.mat");
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TurtleBuilder.PrefabPath);
+                var turtle = Object.Instantiate(prefab);
+                var avatar = turtle.GetComponent<TurtleAvatar>();
+                avatar.SetShellVariant(1);
+                var wearer = turtle.AddComponent<Extinction.Cosmetics.CosmeticWearer>();
+                foreach (var item in catalog.items)
+                {
+                    wearer.Wear(item.id);
+                    Place(turtle);
+                    bool back = item.slot == Extinction.Cosmetics.CosmeticSlot.Back;
+                    CosmeticShot(folder, "cosmetic_" + item.id, turtle, back ? 150f : 30f, 14f);
+                }
+                var outfits = new[]
+                {
+                    ("outfit_beach_day", new[] { "shell_shades", "pebble_necklace", "little_sail" }),
+                    ("outfit_jungle_explorer", new[] { "leaf_cap", "kelp_scarf", "barnacles" }),
+                    ("outfit_royal", new[] { "sandcastle_crown", "pebble_necklace" }),
+                    ("outfit_silly", new[] { "propeller_cap", "snorkel", "little_sail" }),
+                };
+                foreach (var (name, ids) in outfits)
+                {
+                    wearer.Wear(ids);
+                    Place(turtle);
+                    CosmeticShot(folder, name, turtle, 40f, 12f);
+                }
+                Object.DestroyImmediate(turtle);
+            }
+            finally
+            {
+                Object.DestroyImmediate(studio);
+            }
+        }
+
+        static void CosmeticShot(string folder, string name, GameObject turtle, float yaw, float pitch)
+        {
+            var b = RenderBounds(turtle);
+            Vector3 centre = b.center + Vector3.up * b.extents.y * 0.25f;
+            float dist = b.extents.magnitude * 2.3f;
+            var dir = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward; // same angles as ModelShot: yaw 0 = from the front
+            Shot(folder, name, centre + dir * dist, centre, 40f, 1200, 1200, Backdrop);
         }
 
         static string FirstChild(string parentPath, string prefix)
@@ -268,6 +345,7 @@ namespace Extinction.EditorTools
             StyleKit.BuildAll();
             TurtleBuilder.Build();
             BirdBuilder.Build();
+            CosmeticBuilder.Build();
             LobbyBuilder.Build();
             MapBuilder.BuildAll();
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);

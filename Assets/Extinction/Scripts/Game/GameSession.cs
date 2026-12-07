@@ -8,25 +8,56 @@ namespace Extinction.Game
 
     public enum RoundState { Intro, Countdown, Playing, Ended }
 
+    /// <summary>The maps. Each map is its own scene and can host several modes (see <see cref="GameSession.MapsFor"/>).</summary>
+    public enum GameMap { Jungle, Dunes, Beach, Tunnels }
+
     /// <summary>
-    /// What carries over between scenes: which mode was picked, a forced role (PC keys B / T),
+    /// What carries over between scenes: which mode and map were picked, a forced role (PC keys B / T),
     /// and the last result. Static on purpose: it is per game client, not per player.
+    /// Modes and maps are independent: dropping into a mode hole starts a map vote among the maps that
+    /// support that mode (<see cref="MapVote"/>), then the winning map's scene loads and its
+    /// <see cref="MapInfo"/> switches on that mode's rules and markers.
     /// </summary>
     public static class GameSession
     {
         public const string LobbyScene = "Lobby";
 
         public static GameMode Mode = GameMode.Purge;
+        public static GameMap Map = GameMap.Jungle;
+        /// <summary>True once a mode was picked this session (false when you press Play on a map scene in the editor).</summary>
+        public static bool ModeChosen;
         /// <summary>Null = random role. PC mode: B forces bird, T forces turtle, R back to random.</summary>
         public static Role? ForcedRole;
         public static string LastResult;
 
-        public static string SceneFor(GameMode mode) => mode switch
+        /// <summary>The scene file name of a map.</summary>
+        public static string SceneFor(GameMap map) => map.ToString();
+
+        /// <summary>Which maps each mode can be played on (the first is the default).</summary>
+        public static GameMap[] MapsFor(GameMode mode) => mode switch
         {
-            GameMode.Purge => "Purge",
-            GameMode.EggSteal => "EggSteal",
-            GameMode.EscapeTheIsland => "EscapeTheIsland",
-            _ => LobbyScene,
+            GameMode.Purge => new[] { GameMap.Jungle, GameMap.Dunes, GameMap.Beach, GameMap.Tunnels },
+            GameMode.EggSteal => new[] { GameMap.Dunes, GameMap.Jungle, GameMap.Tunnels },
+            GameMode.EscapeTheIsland => new[] { GameMap.Beach, GameMap.Tunnels },
+            _ => new[] { GameMap.Jungle },
+        };
+
+        public static string MapTitle(GameMap map) => map switch
+        {
+            GameMap.Jungle => "JUNGLE",
+            GameMap.Dunes => "DUNES",
+            GameMap.Beach => "BEACH",
+            GameMap.Tunnels => "TUNNELS",
+            _ => map.ToString().ToUpperInvariant(),
+        };
+
+        public static string MapBlurb(GameMap map) => map switch
+        {
+            GameMap.Jungle => "ruins, logs and tall grass",
+            GameMap.Dunes => "dune ridges by the sea",
+            GameMap.Beach => "the long run to the ocean",
+            GameMap.Tunnels => "dark burrows under the nest",
+            _ => "",
         };
 
         public static string Title(GameMode mode) => mode switch
@@ -37,11 +68,24 @@ namespace Extinction.Game
             _ => mode.ToString().ToUpperInvariant(),
         };
 
+        /// <summary>From a lobby hole: vote for a map (if the mode has more than one), then play.</summary>
         public static void StartMode(GameMode mode)
         {
             Mode = mode;
-            Debug.Log($"[Extinction] Starting {Title(mode)}.");
-            SceneManager.LoadScene(SceneFor(mode));
+            ModeChosen = true;
+            var maps = MapsFor(mode);
+            if (maps.Length <= 1) { StartMatch(mode, maps[0]); return; }
+            MapVote.Begin(mode, maps);
+        }
+
+        /// <summary>Loads the map and plays the mode on it.</summary>
+        public static void StartMatch(GameMode mode, GameMap map)
+        {
+            Mode = mode;
+            Map = map;
+            ModeChosen = true;
+            Debug.Log($"[Extinction] Starting {Title(mode)} on {MapTitle(map)}.");
+            SceneManager.LoadScene(SceneFor(map));
         }
 
         public static void ReturnToLobby()

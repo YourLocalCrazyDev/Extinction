@@ -201,6 +201,11 @@ namespace Extinction.Game
             p.role = Role.Turtle;
             p.avatar = avatar;
             p.displayName = TurtleNames[index % TurtleNames.Length];
+            // AI turtles dress up too: a random outfit from the cosmetics.
+            var wearer = go.AddComponent<Cosmetics.CosmeticWearer>();
+            wearer.source = Cosmetics.CosmeticWearer.Source.Random;
+            wearer.randomSeed = index * 7919 + System.Environment.TickCount;
+            wearer.Refresh();
 
             var agent = go.AddComponent<NavMeshAgent>();
             agent.speed = aiTurtleSpeed;
