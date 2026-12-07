@@ -39,6 +39,40 @@ namespace Extinction.Game
             var ability = GetComponent<PlayerAbility>();
             if (ability == null) ability = gameObject.AddComponent<PlayerAbility>();
             ability.rig = this;
+            // ...and can grab, carry and throw other turtles (and, as the bird, rip flippers).
+            var grab = GetComponent<PlayerGrab>();
+            if (grab == null) grab = gameObject.AddComponent<PlayerGrab>();
+            grab.rig = this;
+        }
+
+        /// <summary>
+        /// Someone is holding us (online): our own movement stops and gravity is off while
+        /// <see cref="MoveBy"/> hangs us from their hand. Off again when we're dropped or thrown (there's no struggling free).
+        /// </summary>
+        public void SetHeld(bool held)
+        {
+            _grabHeld = held;
+            ApplyFreeze();
+            if (_rb != null)
+            {
+                _rb.useGravity = !held && !IsGhost;
+                if (held) _rb.linearVelocity = Vector3.zero;
+            }
+        }
+
+        /// <summary>Moves the whole rig by this much this frame (used while being carried).</summary>
+        public void MoveBy(Vector3 delta)
+        {
+            if (_rb == null) { transform.position += delta; return; }
+            _rb.position += delta;
+            transform.position = _rb.position;
+            _rb.linearVelocity = Vector3.zero;
+        }
+
+        /// <summary>A flipper was ripped off: that hand can't push you around any more this round.</summary>
+        public void LoseHand(int side)
+        {
+            if (arms != null) arms.SetHandLost(side, true);
         }
 
         /// <summary>
@@ -57,6 +91,7 @@ namespace Extinction.Game
             bool isBird = role == Role.Bird;
             if (turtle != null) turtle.gameObject.SetActive(!isBird);
             if (bird != null) bird.gameObject.SetActive(isBird);
+            if (isBird && bird != null) BirdLook.Apply(bird, BirdKinds.Selected); // the bird you picked on the lobby computer
             var avatar = isBird ? bird : turtle;
             if (participant != null)
             {
@@ -75,6 +110,10 @@ namespace Extinction.Game
                 desktop.ApplyEyeHeight();
             }
             ApplyMovement();
+            // A new round: both hands work again and both flippers are back.
+            if (arms != null) { arms.SetHandLost(0, false); arms.SetHandLost(1, false); }
+            SetHeld(false);
+            ArmRip.RestoreArms(turtle);
             if (avatar != null)
             {
                 avatar.ApplyLocalVisibility();
@@ -141,8 +180,32 @@ namespace Extinction.Game
             }
         }
 
+        bool _grabHeld;
+        float _stunUntil;
+
+        /// <summary>Stunned by a gull's screech: can't move (gravity still pulls) until this runs out.</summary>
+        public bool Stunned => Time.time < _stunUntil;
+
+        /// <summary>The gull's screech: your arms do nothing for a moment. You still fall.</summary>
+        public void Stun(float seconds)
+        {
+            if (IsGhost) return;
+            _stunUntil = Mathf.Max(_stunUntil, Time.time + seconds);
+            ApplyFreeze();
+        }
+
+        /// <summary>Movement stops while you're held or stunned.</summary>
+        void ApplyFreeze()
+        {
+            bool frozen = _grabHeld || Stunned;
+            if (desktop != null && desktop.IsActive) desktop.Held = frozen;
+            else if (arms != null) arms.Held = frozen;
+        }
+
         void LateUpdate()
         {
+            if (_stunUntil > 0f && !Stunned) { _stunUntil = 0f; ApplyFreeze(); }
+
             // Keep the feet marker under the head, on the rig's floor.
             if (feet != null && head != null)
                 feet.position = new Vector3(head.position.x, transform.position.y, head.position.z);

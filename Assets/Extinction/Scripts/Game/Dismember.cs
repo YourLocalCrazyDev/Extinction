@@ -62,6 +62,29 @@ namespace Extinction.Game
             return root;
         }
 
+        /// <summary>
+        /// One limb (a ripped flipper and its arm) flies off as its own physics piece, dripping blood if
+        /// blood is on, and shrinks away after a few seconds. The original stays (the caller hides it).
+        /// </summary>
+        public static GameObject FlyOff(Transform limb, Transform arm, Vector3 hitFrom, float lifetime = 4f)
+        {
+            if (limb == null) return null;
+            var renderers = new List<MeshRenderer>(limb.GetComponentsInChildren<MeshRenderer>());
+            if (arm != null) renderers.AddRange(arm.GetComponentsInChildren<MeshRenderer>());
+            renderers.RemoveAll(r => r == null || !r.enabled);
+            if (renderers.Count == 0) return null;
+            var root = new GameObject("RippedLimb");
+            MakePiece(root.transform, "Limb", renderers, limb.position, hitFrom);
+            foreach (Transform piece in root.transform)
+            {
+                if (Gore.Enabled) piece.gameObject.AddComponent<BloodTrail>().duration = 2f;
+                var rb = piece.GetComponent<Rigidbody>();
+                if (rb != null) rb.linearVelocity *= 0.7f;
+            }
+            root.AddComponent<ShrinkAway>().delay = lifetime;
+            return root;
+        }
+
         static bool BelongsTo(Transform t, Transform stop, string[] names)
         {
             for (var p = t; p != null && p != stop; p = p.parent)

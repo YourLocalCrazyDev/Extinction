@@ -23,6 +23,10 @@ namespace Extinction.Game
         /// <summary>A bird screeched nearby: run at half speed for this many seconds.</summary>
         public void Panic(float seconds) => _panicUntil = Mathf.Max(_panicUntil, Time.time + seconds);
 
+        /// <summary>A gull's stun screech: stand still for this many seconds.</summary>
+        public void Stun(float seconds) => _stunUntil = Mathf.Max(_stunUntil, Time.time + seconds);
+        float _stunUntil;
+
         /// <summary>Set by the mode. Null = wander.</summary>
         public Vector3? Goal { get; set; }
         /// <summary>Stay put (e.g. waiting in the nest for the horn).</summary>
@@ -54,7 +58,7 @@ namespace Extinction.Game
             if (_me.Caught || !_agent.enabled || !_agent.isOnNavMesh) return;
             var manager = GameModeManager.Instance;
             bool playing = manager != null && manager.State == RoundState.Playing;
-            if (!playing || Hold)
+            if (!playing || Hold || Time.time < _stunUntil)
             {
                 _agent.isStopped = true;
                 return;

@@ -92,5 +92,17 @@ namespace Extinction.Online
         void MatchEnded();
         /// <summary>The local player used their special move (turtle tuck / bird dive), so others see or hear it.</summary>
         void ReportAbility();
+
+        // ---- grab, carry, throw, rip (each player only ever moves their own rig; these ask the owner)
+        /// <summary>I grabbed this remote player with that hand (0 left, 1 right). They hang from my synced hand.</summary>
+        void ReportGrab(Participant target, int hand);
+        /// <summary>I let go of the player I was holding, with this velocity (zero = just dropped).</summary>
+        void ReportThrow(Participant target, Vector3 velocity);
+        /// <summary>Who is holding me right now, and the hand I hang from. Default = nobody.</summary>
+        NetPlayerRef HeldBy(out Transform hand);
+        /// <summary>True once when the person holding me throws me; gives the throw velocity.</summary>
+        bool TryTakeThrow(out Vector3 velocity);
+        /// <summary>I ripped a flipper (0 left, 1 right) off this remote turtle.</summary>
+        void ReportRip(Participant target, int side);
     }
 }

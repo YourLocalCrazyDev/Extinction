@@ -82,6 +82,20 @@ namespace Extinction.Movement
 
             KeepBodyUnderHead();
 
+            // Being carried by someone: our hands do nothing (PlayerGrab moves the body).
+            if (Held)
+            {
+                leftHand.Release();
+                rightHand.Release();
+                leftHand.ConsumeTrackedDelta(transform);
+                rightHand.ConsumeTrackedDelta(transform);
+                leftHand.SnapTo(leftHand.controller.position);
+                rightHand.SnapTo(rightHand.controller.position);
+                _velocityHistory.Clear();
+                _wasAnchored = false;
+                return;
+            }
+
             // A boost (shell-tuck roll, bird dive) takes over for a moment: hands let go, body flies.
             if (Time.time < _boostUntil)
             {
@@ -125,9 +139,28 @@ namespace Extinction.Movement
             }
         }
 
+        /// <summary>True while another player carries us: no arm movement at all.</summary>
+        public bool Held { get; set; }
+
+        bool _leftLost, _rightLost;
+
+        /// <summary>A ripped-off flipper: that hand never grips or pushes (until a new round turns it back on).</summary>
+        public void SetHandLost(int side, bool lost)
+        {
+            if (side == 0) _leftLost = lost; else _rightLost = lost;
+        }
+
         void StepHand(HandFollower hand, ref Vector3 push, ref int anchoredCount, float dt)
         {
             Vector3 trackedDelta = hand.ConsumeTrackedDelta(transform);
+
+            // No flipper on this side: the hand just follows the controller and touches nothing.
+            if ((hand == leftHand && _leftLost) || (hand == rightHand && _rightLost))
+            {
+                hand.Release();
+                hand.SnapTo(ClampToReach(hand.controller.position));
+                return;
+            }
 
             if (hand.IsAnchored)
             {

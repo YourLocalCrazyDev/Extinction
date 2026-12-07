@@ -74,6 +74,8 @@ namespace Extinction.Game
 
             // The objective arrow low in view (only shows during a round, when the mode has a goal for you).
             ObjectiveArrow.Create(transform, Distance);
+            // The special-move badge, bottom left: icon, name and cooldown bar.
+            AbilityBadge.Create(transform, Distance);
         }
 
         // ------------------------------------------------------------------ seaweed counter and popups

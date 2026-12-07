@@ -129,7 +129,7 @@ namespace Extinction.Game
             {
                 TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
                 Tick();
-                Hud.Status(StatusLine() + AbilityTag());
+                Hud.Status(StatusLine()); // the special move has its own badge now (AbilityBadge)
                 bool urgent = TimeLeft > 0f && TimeLeft <= 10f;
                 Hud.Urgent(urgent);
                 if (bigTimer != null)
@@ -166,19 +166,6 @@ namespace Extinction.Game
             }
             GameSession.RevotePending = revote;
             GameSession.ReturnToLobby();
-        }
-
-        /// <summary>"   TUCK ready" / "   DIVE 3" on the status bar, so you know when your move is back.</summary>
-        string AbilityTag()
-        {
-            var ability = PlayerAbility.Local;
-            var me = LocalPlayer;
-            if (ability == null || me == null || me.Caught) return "";
-            string name = me.role == Role.Bird ? "DIVE" : "TUCK";
-            float left = ability.CooldownLeft;
-            return left <= 0f
-                ? $"   <color={UiTheme.Html(UiTheme.Aqua)}>{name} ready</color>"
-                : $"   <color=#9a9a9a>{name} {Mathf.CeilToInt(left)}</color>";
         }
 
         /// <summary>Seaweed paid to the local player since the round started (shown on the result banner).</summary>

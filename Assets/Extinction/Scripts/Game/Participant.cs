@@ -46,10 +46,16 @@ namespace Extinction.Game
         /// <summary>Can't be caught for this many seconds (the turtle's shell-tuck dodge).</summary>
         public void ProtectFor(float seconds) => _protectedUntil = Mathf.Max(_protectedUntil, Time.time + seconds);
 
+        /// <summary>Flippers ripped off this round, as bits: 1 = left, 2 = right, 3 = both. See ArmRip.</summary>
+        public int ArmsLost { get; set; }
+
+        /// <summary>Remote players: which bird (BirdKind) they fly as, synced by NetPlayer. Local players use BirdKinds.Selected.</summary>
+        public int BirdKindIndex { get; set; }
+
         void OnEnable() { if (!All.Contains(this)) All.Add(this); }
         void OnDisable() { All.Remove(this); }
 
         public void MarkCaught() => Caught = true;
-        public void ResetForRound() { Caught = false; Safe = false; Carrying = null; _protectedUntil = 0f; }
+        public void ResetForRound() { Caught = false; Safe = false; Carrying = null; _protectedUntil = 0f; ArmsLost = 0; }
     }
 }

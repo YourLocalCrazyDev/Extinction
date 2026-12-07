@@ -217,6 +217,9 @@ namespace Extinction.Player
         Vector3 _boost;
         float _boostUntil;
 
+        /// <summary>True while another player carries us: WASD and jumping do nothing.</summary>
+        public bool Held { get; set; }
+
         /// <summary>Moves at this velocity for a moment, ignoring WASD (the tuck roll and the bird's dive).</summary>
         public void Boost(Vector3 velocity, float seconds)
         {
@@ -261,6 +264,13 @@ namespace Extinction.Player
                 if (kb != null && (kb.leftCtrlKey.isPressed || kb.cKey.isPressed)) fly += Vector3.down;
                 if (fly.sqrMagnitude > 1f) fly.Normalize();
                 _rb.linearVelocity = fly * ghostSpeed * (run ? 2f : 1f);
+                _jumpQueued = false;
+                return;
+            }
+
+            // Being carried by another player: no walking (PlayerGrab moves us until they let go).
+            if (Held)
+            {
                 _jumpQueued = false;
                 return;
             }
@@ -347,8 +357,8 @@ namespace Extinction.Player
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(cx - 2f, cy - 2f, 4f, 4f), Texture2D.whiteTexture);
             GUI.color = new Color(1f, 1f, 1f, 0.85f);
-            GUI.Label(new Rect(12f, 10f, 700f, 22f),
-                "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · E / right click: tuck or dive · Esc free mouse");
+            GUI.Label(new Rect(12f, 10f, 1300f, 22f),
+                "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · E / right click: ability · hold G: grab, release to throw · F: rip held flipper (bird) · Esc free mouse");
             GUI.Label(new Rect(12f, 30f, 900f, 22f),
                 $"Next role: {Game.GameSession.ForcedRoleLabel}  (B bird · T turtle · R random)   Seaweed: {Economy.Seaweed.Label}" +
                 (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Game.GameSession.LobbyScene ? "   Backspace: back to lobby" : ""));

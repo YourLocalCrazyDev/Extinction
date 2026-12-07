@@ -13,8 +13,14 @@ namespace Extinction.Game
     /// <list type="bullet">
     /// <item><b>Turtle: shell tuck.</b> Pull into your shell and roll a short way forward. For
     /// <see cref="tuckSeconds"/> you can't be caught. Cooldown <see cref="tuckCooldown"/> s.</item>
-    /// <item><b>Bird: dive.</b> A fast lunge forward with a screech. AI turtles near you panic and slow down
-    /// for a moment. Cooldown <see cref="diveCooldown"/> s.</item>
+    /// <item><b>Bird:</b> depends on the bird you picked (<see cref="BirdKinds"/>), each with its own cooldown:
+    /// <list type="bullet">
+    /// <item>Vulture, <b>dive</b>: a fast lunge with a screech; AI turtles near you panic and slow down.</item>
+    /// <item>Frigatebird, <b>glide dash</b>: a long, low, fast glide.</item>
+    /// <item>Shrike, <b>impale</b>: a short stab; for a few seconds your next grab is an instant catch.</item>
+    /// <item>Owl, <b>night eyes</b>: silent; markers show every turtle through walls for a few seconds.</item>
+    /// <item>Gull, <b>stun screech</b>: turtles near you (AI and players) can't move for a second.</item>
+    /// </list></item>
     /// </list>
     /// Online, using it bumps a counter on your network player, so everyone else sees the tuck or hears
     /// the screech (and a bird's client won't catch you mid-tuck). Added to the rig by <see cref="PlayerRole"/>.
@@ -27,8 +33,7 @@ namespace Extinction.Game
         [Tooltip("Speed of the little roll forward (m/s).")]
         public float tuckRollSpeed = 5f;
 
-        [Header("Bird: dive")]
-        public float diveCooldown = 6f;
+        [Header("Vulture: dive (cooldowns for every bird are in BirdKinds)")]
         [Tooltip("Speed of the lunge (m/s).")]
         public float diveSpeed = 8.5f;
         public float diveSeconds = 0.3f;
@@ -36,7 +41,22 @@ namespace Extinction.Game
         public float screechRadius = 7f;
         public float screechSlowSeconds = 1.4f;
 
+        [Header("Frigatebird: glide dash")]
+        public float glideSpeed = 12f;
+        public float glideSeconds = 0.75f;
+        [Header("Shrike: impale")]
+        [Tooltip("How long after the stab a grab counts as impaled (an instant catch).")]
+        public float impaleSeconds = 3f;
+        [Header("Owl: night eyes")]
+        public float nightEyesSeconds = 3f;
+        [Header("Gull: stun screech")]
+        public float stunRadius = 6f;
+        public float stunSeconds = 1f;
+
         public PlayerRole rig;
+
+        /// <summary>Until when (Time.time) the shrike's next grab is impaled (caught at once).</summary>
+        public float ImpaleUntil { get; set; }
 
         /// <summary>Seconds until the ability can be used again (0 = ready).</summary>
         public float CooldownLeft => Mathf.Max(0f, _readyAt - Time.time);
@@ -92,13 +112,84 @@ namespace Extinction.Game
             }
             else
             {
-                _readyAt = Time.time + diveCooldown;
-                rig.Boost(forward * diveSpeed + Vector3.up * 0.8f, diveSeconds);
-                Sfx.Play(Sfx.Screech, me.Position + Vector3.up * 2f, 1f, Random.Range(1.05f, 1.2f));
-                ScreechAt(me.Position, screechRadius, screechSlowSeconds);
-                Hud.Show("DIVE!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                var bird = BirdKinds.Current(me);
+                _readyAt = Time.time + bird.cooldown;
+                Vector3 beak = me.Position + Vector3.up * 2f;
+                switch (bird.kind)
+                {
+                    case BirdKind.Frigatebird:
+                        // A long, low, fast glide: further than the dive, no screech.
+                        rig.Boost(forward * glideSpeed + Vector3.up * 0.4f, glideSeconds);
+                        Sfx.Play(Sfx.Tuck, beak, 0.5f, 0.6f); // a whoosh
+                        Hud.Show("GLIDE DASH!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        break;
+                    case BirdKind.Shrike:
+                        // A short stab forward; the next turtle you grab in the next few seconds is caught on the spot.
+                        rig.Boost(forward * 10f + Vector3.up * 0.3f, 0.22f);
+                        ImpaleUntil = Time.time + impaleSeconds;
+                        Sfx.Play(Sfx.Crunch, beak, 0.5f, 1.4f);
+                        Hud.Show("IMPALE!", "grab a turtle now to catch it at once", UI.UiTheme.Coral, 1f, UI.UiTheme.Icon.Bird);
+                        break;
+                    case BirdKind.Owl:
+                        // Silent: no sound at all. You see every turtle's outline for a moment, through walls.
+                        NightEyes.Show(nightEyesSeconds);
+                        Hud.Show("NIGHT EYES", null, UI.UiTheme.Aqua, 0.5f, UI.UiTheme.Icon.Bird);
+                        break;
+                    case BirdKind.Gull:
+                        // A piercing screech: turtles close by can't move for a second.
+                        Sfx.Play(Sfx.Screech, beak, 1f, Random.Range(1.3f, 1.45f));
+                        StunAt(me.Position, stunRadius, stunSeconds);
+                        Hud.Show("STUN SCREECH!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        break;
+                    default:
+                        // Vulture: the balanced dive.
+                        rig.Boost(forward * diveSpeed + Vector3.up * 0.8f, diveSeconds);
+                        Sfx.Play(Sfx.Screech, beak, 1f, Random.Range(1.05f, 1.2f));
+                        ScreechAt(me.Position, screechRadius, screechSlowSeconds);
+                        Hud.Show("DIVE!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        break;
+                }
             }
             if (OnlinePlay.InMatch) OnlinePlay.Service.ReportAbility();
+        }
+
+        /// <summary>The gull's screech: AI turtles nearby stop dead, and so does the local player if they're a turtle in range.</summary>
+        public static void StunAt(Vector3 at, float radius, float seconds)
+        {
+            foreach (var p in Participant.All)
+            {
+                if (p == null || p.role != Role.Turtle || p.Caught) continue;
+                if ((p.Position - at).sqrMagnitude > radius * radius) continue;
+                if (p.isAI)
+                {
+                    var ai = p.GetComponent<TurtleAI>();
+                    if (ai != null) ai.Stun(seconds);
+                }
+                else if (p.isLocal) StunLocal(seconds);
+            }
+        }
+
+        /// <summary>Stuns the local player (a gull screeched next to you).</summary>
+        public static void StunLocal(float seconds)
+        {
+            if (Local == null || Local.rig == null || Local.rig.Role != Role.Turtle) return;
+            Local.rig.Stun(seconds);
+            Feedback.Caught();
+            Hud.Show("STUNNED!", null, UI.UiTheme.Coral, seconds);
+        }
+
+        /// <summary>The local bird's impale is active: the next grab catches at once.</summary>
+        public static bool ImpaleActive => Local != null && Time.time < Local.ImpaleUntil;
+
+        /// <summary>The owl makes no noise: no touch thuds while you're the owl.</summary>
+        public static bool LocalIsSilent
+        {
+            get
+            {
+                var manager = GameModeManager.Instance;
+                var me = manager != null ? manager.LocalPlayer : null;
+                return me != null && me.role == Role.Bird && BirdKinds.Current(me).silent;
+            }
         }
 
         /// <summary>AI turtles near a screech panic: they slow down for a moment.</summary>

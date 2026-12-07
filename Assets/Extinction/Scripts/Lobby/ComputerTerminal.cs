@@ -10,12 +10,14 @@ namespace Extinction.Lobby
     /// The lobby computer. The keyboard types into it: a room code (up to 8 characters), your name,
     /// and your shell colour. JOIN / CREATE put you in that private room online (CREATE makes up a code
     /// if you didn't type one), LEAVE goes back offline, MUTE turns your microphone off and on.
-    /// BLOOD switches blood on and off (remembered). The bottom line shows the online status
+    /// BLOOD switches blood on and off (remembered). BIRD flips through the birds you can play: an owned
+    /// one is picked straight away; a locked one shows its price, and ENTER buys it with seaweed.
+    /// The bottom line shows the online status
     /// ("online not set up" when there's no app key).
     /// </summary>
     public class ComputerTerminal : MonoBehaviour
     {
-        enum Field { Room, Name }
+        enum Field { Room, Name, Bird }
 
         public TextMeshPro screen;
         public AudioSource clickSource;
@@ -35,6 +37,8 @@ namespace Extinction.Lobby
         bool _cursorOn = true;
         float _cursorTimer;
         AudioClip _blip;
+        /// <summary>The bird shown on the BIRD line: your pick, or a locked one you're looking at (ENTER buys it).</summary>
+        Game.BirdKind _browseBird;
 
         const string NameKey = "Extinction.PlayerName";
         const string ColourKey = "Extinction.ShellColour";
@@ -42,6 +46,7 @@ namespace Extinction.Lobby
         void Awake()
         {
             PlayerName = PlayerPrefs.GetString(NameKey, "TURTLE" + Random.Range(10, 99));
+            _browseBird = Game.BirdKinds.Selected;
             _blip = MakeBlip();
             DressScreen();
         }
@@ -127,6 +132,7 @@ namespace Extinction.Lobby
                     break;
                 case KeyKind.Enter:
                     if (_field == Field.Name) FinishName();
+                    else if (_field == Field.Bird) BuyBird();
                     else Join(false);
                     pitch = 1.25f;
                     break;
@@ -154,6 +160,10 @@ namespace Extinction.Lobby
                     Game.Gore.Enabled = !Game.Gore.Enabled;
                     _status = Game.Gore.Enabled ? "blood on" : "blood off: dust puffs instead";
                     break;
+                case KeyKind.Bird:
+                    if (_field == Field.Name) FinishName();
+                    NextBird();
+                    break;
                 case KeyKind.Name:
                     if (_field == Field.Name) FinishName();
                     else { _field = Field.Name; _status = "type your name, ENTER to save"; }
@@ -180,6 +190,7 @@ namespace Extinction.Lobby
 
         void Type(char c)
         {
+            if (_field == Field.Bird) _field = Field.Room; // typing leaves the bird you were looking at
             if (_field == Field.Room)
             {
                 if (RoomCode.Length < maxCodeLength) RoomCode += c;
@@ -197,6 +208,41 @@ namespace Extinction.Lobby
             PlayerPrefs.SetString(NameKey, PlayerName);
             _field = Field.Room;
             _status = "hi " + PlayerName + "!";
+        }
+
+        /// <summary>BIRD: show the next bird. Owned ones become your bird at once; locked ones wait for ENTER.</summary>
+        void NextBird()
+        {
+            var all = Game.BirdKinds.All;
+            int i = System.Array.FindIndex(all, b => b.kind == _browseBird);
+            var next = all[(i + 1) % all.Length];
+            _browseBird = next.kind;
+            if (Game.BirdKinds.Owns(next.kind))
+            {
+                Game.BirdKinds.Selected = next.kind;
+                _field = Field.Room;
+                _status = next.name.ToLowerInvariant() + ": " + next.ability.ToLowerInvariant() + ", " + next.blurb;
+            }
+            else
+            {
+                _field = Field.Bird;
+                _status = $"{next.name.ToLowerInvariant()}: {next.blurb}. ENTER buys for {next.price} seaweed";
+            }
+        }
+
+        /// <summary>ENTER on a locked bird: buy it with seaweed and fly it.</summary>
+        void BuyBird()
+        {
+            var info = Game.BirdKinds.Get(_browseBird);
+            if (Game.BirdKinds.Buy(_browseBird))
+            {
+                Game.BirdKinds.Selected = _browseBird;
+                _field = Field.Room;
+                _status = "bought the " + info.name.ToLowerInvariant() + "!";
+                Game.Sfx.Play(Game.Sfx.Jingle, null, 0.6f);
+            }
+            else
+                _status = $"need {info.price} seaweed (you have {Economy.Seaweed.Balance}). play rounds!";
         }
 
         void Join(bool create)
@@ -247,9 +293,19 @@ namespace Extinction.Lobby
                 $"<mspace=0.7em>{roomMark}ROOM  <color={cream}>{room}</color>\n" +
                 $"{nameMark}NAME  <color={cream}>{name}</color>\n" +
                 $" SHELL <color={cream}>{shell}</color>\n" +
-                $" BLOOD <color={(Game.Gore.Enabled ? coral : cream)}>{(Game.Gore.Enabled ? "ON" : "OFF")}</color></mspace>\n" +
+                $" BLOOD <color={(Game.Gore.Enabled ? coral : cream)}>{(Game.Gore.Enabled ? "ON" : "OFF")}</color>\n" +
+                $"{(_field == Field.Bird ? ">" : " ")}BIRD  {BirdLine(cream, coral)}</mspace>\n" +
                 $"<size=70%><color={green}>{_status}</color></size>\n" +
                 $"<size=55%><color={sand}>{OnlinePlay.StatusLine}</color>{(OnlinePlay.Muted ? $"  <color={coral}>MUTED</color>" : "")}</size>";
+        }
+
+        /// <summary>"VULTURE" for your bird, or "OWL 180" (price, in coral) for a locked one you're looking at.</summary>
+        string BirdLine(string cream, string coral)
+        {
+            var info = Game.BirdKinds.Get(_field == Field.Bird ? _browseBird : Game.BirdKinds.Selected);
+            return Game.BirdKinds.Owns(info.kind)
+                ? $"<color={cream}>{info.name}</color>"
+                : $"<color={coral}>{info.name} {info.price}</color>";
         }
 
         static AudioClip MakeBlip()

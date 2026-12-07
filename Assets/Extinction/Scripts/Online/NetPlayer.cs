@@ -29,6 +29,17 @@ namespace Extinction.Online
         [RealtimeProperty(13, true, true)] int _requestSeq;   // bumps on every request
         [RealtimeProperty(14, true, true)] int _endedRound;   // the last round this player finished
         [RealtimeProperty(15, true, true)] int _abilitySeq;   // bumps every time they tuck (turtle) or dive (bird)
+        [RealtimeProperty(16, true, true)] int _grabTarget;   // client id I'm holding, -1 nobody
+        [RealtimeProperty(17, true, true)] int _grabHand;     // 0 left, 1 right
+        [RealtimeProperty(18, true, true)] int _throwTarget;  // client id I last let go of
+        [RealtimeProperty(19, true, true)] int _throwSeq;     // bumps on every let-go
+        [RealtimeProperty(20, true, true)] Vector3 _throwVel; // the let-go velocity (capped by PlayerGrab)
+        // (21 is unused: it was an escape counter; grabbed players can't struggle free)
+        [RealtimeProperty(22, true, true)] int _ripTarget;    // client id whose flipper I last ripped
+        [RealtimeProperty(23, true, true)] int _ripSide;      // 0 left, 1 right
+        [RealtimeProperty(24, true, true)] int _ripSeq;       // bumps on every rip
+        [RealtimeProperty(25, true, true)] int _armsLost;     // my own ripped flippers (bits), so late joiners see them
+        [RealtimeProperty(26, true, true)] int _birdKind;     // which bird I fly as (BirdKind)
     }
 
     /// <summary>
@@ -59,6 +70,12 @@ namespace Extinction.Online
         public int CatchTarget => model != null ? model.catchTarget : -1;
         public int CatchSeq => model != null ? model.catchSeq : 0;
         public int EndedRound => model != null ? model.endedRound : -1;
+        public int GrabTarget => model != null ? model.grabTarget : -1;
+        public int GrabHand => model != null ? model.grabHand : 0;
+        public int ThrowTarget => model != null ? model.throwTarget : -1;
+        public int ThrowSeq => model != null ? model.throwSeq : 0;
+        public Vector3 ThrowVelocity => model != null ? model.throwVel : Vector3.zero;
+        public int BirdKindIndex => model != null ? model.birdKind : 0;
 
         /// <summary>Remote players only: the participant the mode manager plays with.</summary>
         public Participant Participant { get; private set; }
@@ -73,6 +90,7 @@ namespace Extinction.Online
         string _builtOutfit;
         int _builtShell = -1;
         int _lastCarry = -1;
+        int _syncedArms;
         float _nextSlowCheck;
         bool _ownedTransforms;
 
@@ -102,10 +120,14 @@ namespace Extinction.Online
                 previous.catchSeqDidChange -= CatchSeqChanged;
                 previous.carryEggDidChange -= CarryChanged;
                 previous.abilitySeqDidChange -= AbilityChanged;
+                previous.ripSeqDidChange -= RipChanged;
             }
             if (current == null) return;
             if (current.isFreshModel)
             {
+                current.grabTarget = -1;
+                current.throwTarget = -1;
+                current.ripTarget = -1;
                 current.vote = -1;
                 current.voteRound = -1;
                 current.catchTarget = -1;
@@ -117,6 +139,7 @@ namespace Extinction.Online
             current.catchSeqDidChange += CatchSeqChanged;
             current.carryEggDidChange += CarryChanged;
             current.abilitySeqDidChange += AbilityChanged;
+            current.ripSeqDidChange += RipChanged;
         }
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -187,12 +210,17 @@ namespace Extinction.Online
                 if (model.role != role) model.role = role;
                 int carry = me.Carrying != null ? me.Carrying.Index : -1;
                 if (model.carryEgg != carry) model.carryEgg = carry;
+                if (model.armsLost != me.ArmsLost) model.armsLost = me.ArmsLost;
             }
             else
             {
                 if (model.role != 0) model.role = 0;
                 if (model.carryEgg != -1) model.carryEgg = -1;
+                if (model.armsLost != 0) model.armsLost = 0;
+                if (model.grabTarget != -1) model.grabTarget = -1; // out of a match: holding nobody
             }
+            int bird = (int)BirdKinds.Selected;
+            if (model.birdKind != bird) model.birdKind = bird;
         }
 
         static void Copy(Transform from, Transform to)
@@ -250,6 +278,33 @@ namespace Extinction.Online
             if (model != null && IsMine) model.abilitySeq = model.abilitySeq + 1;
         }
 
+        /// <summary>I'm holding that player (by client id) with that hand; -1 = holding nobody.</summary>
+        public void SendGrab(int targetClientId, int hand)
+        {
+            if (model == null || !IsMine) return;
+            model.grabHand = hand;
+            model.grabTarget = targetClientId;
+        }
+
+        /// <summary>I let go of that player with this velocity. Clears the grab in the same update.</summary>
+        public void SendThrow(int targetClientId, Vector3 velocity)
+        {
+            if (model == null || !IsMine) return;
+            model.throwTarget = targetClientId;
+            model.throwVel = velocity;
+            model.throwSeq = model.throwSeq + 1;
+            model.grabTarget = -1;
+        }
+
+        /// <summary>I ripped that turtle's flipper off: their own client applies it (and counts the catch).</summary>
+        public void SendRip(int targetClientId, int side)
+        {
+            if (model == null || !IsMine) return;
+            model.ripTarget = targetClientId;
+            model.ripSide = side;
+            model.ripSeq = model.ripSeq + 1;
+        }
+
         public void SetCaught(bool caught)
         {
             if (model != null && IsMine && model.caught != caught) model.caught = caught;
@@ -267,6 +322,7 @@ namespace Extinction.Online
 
             var want = Role == Role.Bird && _bird != null ? _bird : _turtle;
             if (_shown != want) Show(want);
+            if (_bird != null && BirdLook.Current(_bird) != (BirdKind)model.birdKind) BirdLook.Apply(_bird, (BirdKind)model.birdKind); // their chosen bird
 
             // Feet under the head (for catching, chasing and eggs).
             if (_feet != null && head != null)
@@ -303,6 +359,19 @@ namespace Extinction.Online
                 Participant.role = Role;
                 Participant.displayName = PlayerName;
                 Participant.avatar = _shown;
+                Participant.BirdKindIndex = model.birdKind;
+                // Ripped flippers: hide each one they've lost (and show them again on a new round).
+                if (_syncedArms != model.armsLost) // only when they publish a change (the bird hides it at once on its own side)
+                {
+                    _syncedArms = model.armsLost;
+                    Participant.ArmsLost = model.armsLost;
+                    if (_turtle != null)
+                    {
+                        ArmRip.RestoreArms(_turtle);
+                        for (int side = 0; side < 2; side++)
+                            if ((model.armsLost & (1 << side)) != 0) ArmRip.HideArm(_turtle, side);
+                    }
+                }
             }
             MakeVoiceSpatial();
         }
@@ -450,9 +519,38 @@ namespace Extinction.Online
             }
             else
             {
+                // Each bird's move as others notice it (PlayerAbility has the bird's own side).
                 Vector3 at = head != null ? head.position : Participant.Position + Vector3.up * 2f;
-                Sfx.Play(Sfx.Screech, at, 1f, 1.1f);
+                var kind = (BirdKind)model.birdKind;
+                if (kind == BirdKind.Owl) return; // silent: nobody hears night eyes
+                if (kind == BirdKind.Frigatebird) { Sfx.Play(Sfx.Tuck, at, 0.5f, 0.6f); return; }
+                if (kind == BirdKind.Shrike) { Sfx.Play(Sfx.Crunch, at, 0.5f, 1.4f); return; }
+                Sfx.Play(Sfx.Screech, at, 1f, kind == BirdKind.Gull ? 1.35f : 1.1f);
+                if (kind == BirdKind.Gull)
+                {
+                    // The gull's stun screech: my turtle stops dead if it's close.
+                    var manager = GameModeManager.Instance;
+                    var me = manager != null ? manager.LocalPlayer : null;
+                    var ability = PlayerAbility.Local;
+                    float radius = ability != null ? ability.stunRadius : 6f;
+                    if (me != null && me.role == Role.Turtle && !me.Caught && (me.Position - Participant.Position).sqrMagnitude < radius * radius)
+                        PlayerAbility.StunLocal(ability != null ? ability.stunSeconds : 1f);
+                }
             }
+        }
+
+        /// <summary>
+        /// Someone ripped a flipper off somebody. If it's mine, my client applies it: the flipper flies off,
+        /// I lose that hand's locomotion, and losing both counts as caught (ArmRip.Apply handles all of it).
+        /// </summary>
+        void RipChanged(NetPlayerModel m, int seq)
+        {
+            var service = NetService.Instance;
+            if (IsMine || seq <= 0 || service == null || m.ripTarget != service.LocalClientId) return;
+            var manager = GameModeManager.Instance;
+            var me = manager != null ? manager.LocalPlayer : null;
+            if (me == null || me.Caught || ArmRip.HasLost(me, m.ripSide)) return;
+            ArmRip.Apply(me, m.ripSide, head != null ? head.position : me.Position);
         }
 
         void CarryChanged(NetPlayerModel m, int egg)

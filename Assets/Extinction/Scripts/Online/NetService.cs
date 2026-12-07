@@ -476,6 +476,67 @@ namespace Extinction.Online
 
         public void ReportAbility() { if (_me != null) _me.SendAbility(); }
 
+        // ------------------------------------------------------------------ grab / throw / rip
+        // Nobody moves anyone else's rig. The grabber writes "I hold client X with hand H"; X's own client
+        // sees that and hangs itself from the grabber's synced hand (no struggling free). Throws and rips are counters
+        // (seq numbers) so each one is seen exactly once.
+
+        NetPlayer FindRemote(Participant p) => p == null ? null : NetPlayer.All.FirstOrDefault(n => n != null && !n.IsMine && n.Participant == p);
+
+        readonly Dictionary<int, int> _seenThrow = new Dictionary<int, int>(); // per thrower: the last throw seq I acted on
+
+        public void ReportGrab(Participant target, int hand)
+        {
+            var t = FindRemote(target);
+            if (_me == null || t == null) return;
+            _me.SendGrab(t.ClientId, hand);
+        }
+
+        public void ReportThrow(Participant target, Vector3 velocity)
+        {
+            var t = FindRemote(target);
+            if (_me != null) _me.SendThrow(t != null ? t.ClientId : -1, velocity);
+        }
+
+        public NetPlayerRef HeldBy(out Transform hand)
+        {
+            hand = null;
+            int me = LocalClientId;
+            if (me < 0) return default;
+            foreach (var p in NetPlayer.All)
+            {
+                if (p == null || p.IsMine || p.GrabTarget != me) continue;
+                hand = p.GrabHand == 0 ? p.leftHand : p.rightHand;
+                return new NetPlayerRef(p.ClientId);
+            }
+            return default;
+        }
+
+        public bool TryTakeThrow(out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            int me = LocalClientId;
+            if (me < 0) return false;
+            foreach (var p in NetPlayer.All)
+            {
+                if (p == null || p.IsMine) continue;
+                int seq = p.ThrowSeq;
+                if (!_seenThrow.TryGetValue(p.ClientId, out int seen)) { _seenThrow[p.ClientId] = seq; continue; } // first sight: old throws don't count
+                if (seq == seen) continue;
+                _seenThrow[p.ClientId] = seq;
+                if (p.ThrowTarget != me) continue;
+                velocity = p.ThrowVelocity;
+                return true;
+            }
+            return false;
+        }
+
+        public void ReportRip(Participant target, int side)
+        {
+            var t = FindRemote(target);
+            if (_me != null && t != null) _me.SendRip(t.ClientId, side);
+        }
+
         public void MatchEnded()
         {
             if (_me != null && Room != null) _me.MarkEnded(Room.round);

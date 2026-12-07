@@ -67,7 +67,7 @@ namespace Extinction.Movement
                 AnchoredAt = Time.time;
                 Haptic();
                 // A soft knock on touch, at most a few per second per hand so running doesn't spam it.
-                if (Time.time >= _nextThud && isActiveAndEnabled)
+                if (Time.time >= _nextThud && isActiveAndEnabled && !Game.PlayerAbility.LocalIsSilent) // the owl makes no sound
                 {
                     _nextThud = Time.time + 0.12f;
                     Game.Sfx.Play(Game.Sfx.Thud, point, 0.35f, Random.Range(0.85f, 1.15f));
