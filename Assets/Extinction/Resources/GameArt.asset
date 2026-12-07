@@ -17,3 +17,4 @@ MonoBehaviour:
   eggGlow: {fileID: 2100000, guid: f946a1f1795da104d862ae4290f5353d, type: 2}
   turtlePrefab: {fileID: 8142020875855514281, guid: 55c36fe7f09e69644b577f9cf0449166, type: 3}
   birdPrefab: {fileID: 7561335554676029802, guid: c63cd1ba0d15995428f33b388a19acd1, type: 3}
+  voteBoard: {fileID: 2100000, guid: 043ebee08d464bf408e810a1ffd49ee6, type: 2}

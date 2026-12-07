@@ -9,14 +9,17 @@ EditorBuildSettings:
     path: Assets/Extinction/Scenes/Lobby.unity
     guid: 0513ee5b32e186944966f3c59fe88759
   - enabled: 1
-    path: Assets/Extinction/Scenes/Purge.unity
-    guid: ebc6ff6bf49758844a276a9d806e08c8
+    path: Assets/Extinction/Scenes/Jungle.unity
+    guid: a859977eb00911d4ab50d6f09c60239e
   - enabled: 1
-    path: Assets/Extinction/Scenes/EggSteal.unity
-    guid: e6075b26c9686da468b2c226d24468a2
+    path: Assets/Extinction/Scenes/Dunes.unity
+    guid: bb14f4d2c0f591c419fe91010c88cca4
   - enabled: 1
-    path: Assets/Extinction/Scenes/EscapeTheIsland.unity
-    guid: b97bd36ef8eddc747899eaa3a21a8d1f
+    path: Assets/Extinction/Scenes/Beach.unity
+    guid: ce3950f3bc2733a4498afa75534ddeed
+  - enabled: 1
+    path: Assets/Extinction/Scenes/Tunnels.unity
+    guid: a7a41e3500c757249a6804ca10e5675f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 38c6c1e4a445c0a419bd76f3f5be55f8, type: 2}
