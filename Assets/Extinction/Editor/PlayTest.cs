@@ -50,7 +50,7 @@ namespace Extinction.EditorTools
             }
             SessionState.SetString(QueueKey, string.Join(";", runs));
             SessionState.SetBool(BatchKey, batch);
-            EditorPrefs.SetBool(DesktopRig.EditorPrefKey, true);
+            SessionState.SetBool(DesktopRig.EditorPrefKey, true);
             Next();
         }
 
@@ -61,6 +61,7 @@ namespace Extinction.EditorTools
             {
                 Debug.Log("[PlayTest] All runs done.");
                 SessionState.EraseString(MapInfo.EditorModeKey);
+                PlayFromLobby.Apply(); // pressing Play starts in the Lobby again
                 if (SessionState.GetBool(BatchKey, false)) EditorApplication.Exit(0);
                 return;
             }
@@ -73,6 +74,7 @@ namespace Extinction.EditorTools
             var mode = (GameMode)System.Enum.Parse(typeof(GameMode), parts[0]);
             var map = (GameMap)System.Enum.Parse(typeof(GameMap), parts[1]);
             SessionState.SetString(MapInfo.EditorModeKey, mode.ToString()); // MapInfo switches this mode on
+            PlayFromLobby.Apply(); // play test runs start on the map, not the Lobby
             EditorSceneManager.OpenScene(MapBuilder.ScenePath(map), OpenSceneMode.Single);
             Debug.Log($"[PlayTest] ===== {GameSession.Title(mode)} on {GameSession.MapTitle(map)} as {parts[2].ToUpperInvariant()} =====");
             EditorApplication.EnterPlaymode();

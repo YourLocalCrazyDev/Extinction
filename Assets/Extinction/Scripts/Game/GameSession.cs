@@ -73,8 +73,15 @@ namespace Extinction.Game
         {
             Mode = mode;
             ModeChosen = true;
-            var maps = MapsFor(mode);
-            if (maps.Length <= 1) { StartMatch(mode, maps[0]); return; }
+            var maps = System.Array.FindAll(MapsFor(mode), m => Application.CanStreamedLevelBeLoaded(SceneFor(m)));
+            if (maps.Length == 0)
+            {
+                // The map scenes haven't been built yet: play the mode's own older scene instead of failing.
+                Debug.LogWarning($"[Extinction] No map scenes built for {Title(mode)} yet; loading {LegacyScene(mode)}.");
+                SceneManager.LoadScene(LegacyScene(mode));
+                return;
+            }
+            if (maps.Length == 1) { StartMatch(mode, maps[0]); return; }
             MapVote.Begin(mode, maps);
         }
 
@@ -87,6 +94,9 @@ namespace Extinction.Game
             Debug.Log($"[Extinction] Starting {Title(mode)} on {MapTitle(map)}.");
             SceneManager.LoadScene(SceneFor(map));
         }
+
+        /// <summary>The one-scene-per-mode scenes from before maps and modes were split (used until the maps are built).</summary>
+        static string LegacyScene(GameMode mode) => mode == GameMode.EscapeTheIsland ? "EscapeTheIsland" : mode.ToString();
 
         public static void ReturnToLobby()
         {
