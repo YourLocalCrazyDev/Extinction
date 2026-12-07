@@ -171,7 +171,8 @@ namespace Extinction.UI
         static readonly Dictionary<(PanelStyle, int), Sprite> PanelSprites = new Dictionary<(PanelStyle, int), Sprite>();
         static Material _spriteMat;
 
-        static Material SpriteMaterial
+        /// <summary>The shared material every UI sprite uses (panels, icons, the HUD arrow and flash).</summary>
+        public static Material SpriteMaterial
         {
             get
             {

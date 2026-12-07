@@ -50,6 +50,11 @@ namespace Extinction.Movement
             transform.position = position;
         }
 
+        /// <summary>When the current grip started (Time.time). ArmLocomotion holds wall grips for a moment.</summary>
+        public float AnchoredAt { get; private set; }
+
+        float _nextThud;
+
         public void SetAnchor(Vector3 point, Vector3 normal)
         {
             bool wasAnchored = IsAnchored;
@@ -58,7 +63,16 @@ namespace Extinction.Movement
             AnchorNormal = normal;
             transform.position = point;
             if (!wasAnchored)
+            {
+                AnchoredAt = Time.time;
                 Haptic();
+                // A soft knock on touch, at most a few per second per hand so running doesn't spam it.
+                if (Time.time >= _nextThud && isActiveAndEnabled)
+                {
+                    _nextThud = Time.time + 0.12f;
+                    Game.Sfx.Play(Game.Sfx.Thud, point, 0.35f, Random.Range(0.85f, 1.15f));
+                }
+            }
         }
 
         public void Release()

@@ -239,7 +239,7 @@ namespace Extinction.EditorTools
                 home => SignBoard(home, OnGround(R("HomeChamber").x + 2.6f, R("HomeChamber").z + 2.2f), Quaternion.Euler(0f, 200f, 0f), "HOME\n<size=60%>CHAMBER</size>"),
                 R("HomeChamber") + new Vector3(2f, 0f, 1.5f), R("GreatCavern"), R("GreatCavern"));
             var escape = AddEscape(R("NestChamber"), new Vector3(0f, 0f, TunnelSeaZ - 6f), Vector3.forward, R("GreatCavern") + new Vector3(4f, 0f, 2f),
-                R("MushroomCavern"), 55f,
+                R("MushroomCavern"), 42f,
                 props => SignBoard(props, OnGround(3.5f, -21.5f), Quaternion.Euler(0f, 200f, 0f), "UP & OUT\nTO THE SEA"));
             FinishMap(scene, level, Game.GameMap.Tunnels, purge, eggSteal, escape);
         }

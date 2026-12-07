@@ -14,7 +14,8 @@ namespace Extinction.Game
     /// </summary>
     public class EggStealMode : GameModeManager
     {
-        public float roundSeconds = 240f;
+        [Tooltip("Round length: 2.5 minutes.")]
+        public float roundSeconds = 150f;
         public StealEgg[] eggs;
         public Transform home;
         public float homeRadius = 2.2f;
@@ -78,7 +79,12 @@ namespace Extinction.Game
                     egg.Deliver(home.position + Quaternion.Euler(0f, slot * 120f, 0f) * new Vector3(0.5f, 0.3f, 0f));
                     OnCarryChanged(p, false);
                     Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", UiTheme.Sun, 1.5f, UiTheme.Icon.Egg);
-                    if (p.isLocal) Economy.Seaweed.Award(Economy.Seaweed.EggReward, "egg delivered");
+                    if (p.isLocal)
+                    {
+                        Economy.Seaweed.Award(Economy.Seaweed.EggReward, "egg delivered");
+                        Feedback.Score();
+                        Sfx.Play(Sfx.Jingle, null, 0.6f, 1.1f);
+                    }
                 }
             }
 
@@ -121,7 +127,36 @@ namespace Extinction.Game
         public override void OnEggPicked(StealEgg egg, Participant who)
         {
             OnCarryChanged(who, true);
-            if (who.isLocal) Hud.Show("GOT AN EGG!", "Bring it to the burrow", UiTheme.Aqua, 1.5f, UiTheme.Icon.Egg);
+            if (who.isLocal)
+            {
+                Hud.Show("GOT AN EGG!", "Bring it to the burrow", UiTheme.Aqua, 1.5f, UiTheme.Icon.Egg);
+                Feedback.Pickup();
+            }
+        }
+
+        /// <summary>
+        /// Turtle: the burrow while carrying, otherwise the nearest egg you can grab (a BIRD! warning takes
+        /// over when the bird is very close). Bird: whoever is carrying an egg, else the nearest turtle.
+        /// </summary>
+        public override ObjectiveInfo? Objective(Participant me)
+        {
+            if (me.role == Role.Bird)
+            {
+                Participant thief = null;
+                float best = float.MaxValue;
+                foreach (var p in Turtles())
+                {
+                    if (p.Carrying == null || !p.Huntable) continue;
+                    float d = (p.Position - me.Position).sqrMagnitude;
+                    if (d < best) { best = d; thief = p; }
+                }
+                return thief != null ? new ObjectiveInfo(thief.Position, "THIEF", UiTheme.Coral) : base.Objective(me);
+            }
+            var danger = BirdWarning(me, 5f);
+            if (danger.HasValue) return danger;
+            if (me.Carrying != null && home != null) return new ObjectiveInfo(home.position, "BURROW", UiTheme.Sun);
+            var egg = NearestFreeEgg(me.Position);
+            return egg != null ? new ObjectiveInfo(egg.transform.position, "EGG", UiTheme.Aqua) : (ObjectiveInfo?)null;
         }
 
         public override void OnEggDropped(StealEgg egg, Participant who) => OnCarryChanged(who, false);

@@ -90,5 +90,7 @@ namespace Extinction.Online
         void ReportLocalCaught();
         /// <summary>The local player's round is over (the host moves the room on).</summary>
         void MatchEnded();
+        /// <summary>The local player used their special move (turtle tuck / bird dive), so others see or hear it.</summary>
+        void ReportAbility();
     }
 }

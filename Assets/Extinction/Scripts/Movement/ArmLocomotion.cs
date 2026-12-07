@@ -21,12 +21,15 @@ namespace Extinction.Movement
         [Header("Tunables (Turtle preset)")]
         [Tooltip("Furthest a hand can reach from the head, in metres.")]
         public float maxArmLength = 0.8f;
-        [Tooltip("Release speed is multiplied by this.")]
-        public float jumpMultiplier = 1.1f;
-        [Tooltip("Release speed is capped to this (m/s). The Bird preset will raise it.")]
+        [Tooltip("Release speed is multiplied by this. Above 1 makes pushes and jumps feel stronger.")]
+        public float jumpMultiplier = 1.3f;
+        [Tooltip("Release speed is capped to this (m/s). PlayerRole sets it per role (the bird's is higher).")]
         public float maxJumpSpeed = 6.5f;
-        [Tooltip("How many physics steps of body velocity are averaged for the release speed.")]
-        [Range(1, 20)] public int velocityHistoryFrames = 5;
+        [Tooltip("Release speeds above this fraction of the cap are eased towards the cap instead of being cut " +
+                 "off hard, so fast flings still feel faster but never shoot past the cap.")]
+        [Range(0.3f, 1f)] public float softCapStart = 0.65f;
+        [Tooltip("How many physics steps of body velocity are averaged for the release speed. Fewer = snappier.")]
+        [Range(1, 20)] public int velocityHistoryFrames = 3;
         [Tooltip("Radius of each physics hand.")]
         public float handRadius = 0.07f;
         [Tooltip("Layers the hands can grab and push on.")]
@@ -40,7 +43,9 @@ namespace Extinction.Movement
         [Tooltip("Surfaces steeper than this (degrees from flat) are walls: anchored hands slowly slide down them.")]
         public float wallAngle = 60f;
         [Tooltip("How fast a hand slides down a wall (m/s). 0 = walls are fully grippy.")]
-        public float wallSlideSpeed = 0.35f;
+        public float wallSlideSpeed = 0.12f;
+        [Tooltip("A fresh grip on a wall holds this long (s) before it starts to slide, so you can climb.")]
+        public float wallGripSeconds = 0.6f;
         [Tooltip("Body collider centre sits this far below the head.")]
         public float bodyBelowHead = 0.15f;
         [Tooltip("Physics steps per second. Matching the headset refresh rate feels smoothest.")]
@@ -76,6 +81,23 @@ namespace Extinction.Movement
                 return;
 
             KeepBodyUnderHead();
+
+            // A boost (shell-tuck roll, bird dive) takes over for a moment: hands let go, body flies.
+            if (Time.time < _boostUntil)
+            {
+                leftHand.Release();
+                rightHand.Release();
+                leftHand.ConsumeTrackedDelta(transform); // keep the controller history current
+                rightHand.ConsumeTrackedDelta(transform);
+                Vector3 bv = _boost;
+                bv.y = Mathf.Max(_rb.linearVelocity.y, _boost.y);
+                _boost.y = 0f; // the upward kick only on the first step
+                _rb.useGravity = true;
+                _rb.linearVelocity = bv;
+                _velocityHistory.Clear();
+                _wasAnchored = false;
+                return;
+            }
 
             float dt = Time.fixedDeltaTime;
             Vector3 push = Vector3.zero;
@@ -126,8 +148,9 @@ namespace Extinction.Movement
                     push -= trackedDelta;
                     anchoredCount++;
 
-                    // Walls are slippery: let the anchor creep downwards along the surface.
-                    if (wallSlideSpeed > 0f && Vector3.Angle(hand.AnchorNormal, Vector3.up) > wallAngle)
+                    // Walls are a little slippery: after a short grip, the anchor creeps down the surface.
+                    if (wallSlideSpeed > 0f && Time.time - hand.AnchoredAt > wallGripSeconds &&
+                        Vector3.Angle(hand.AnchorNormal, Vector3.up) > wallAngle)
                     {
                         Vector3 down = Vector3.ProjectOnPlane(Vector3.down, hand.AnchorNormal).normalized;
                         Vector3 slide = down * (wallSlideSpeed * dt);
@@ -207,11 +230,32 @@ namespace Extinction.Movement
             foreach (var v in _velocityHistory)
                 sum += v;
             Vector3 release = sum / _velocityHistory.Count * jumpMultiplier;
-            if (release.magnitude > maxJumpSpeed)
-                release = release.normalized * maxJumpSpeed;
+            release = release.normalized * SoftCap(release.magnitude, maxJumpSpeed, softCapStart);
 
             _rb.linearVelocity = release;
             _velocityHistory.Clear();
+        }
+
+        /// <summary>
+        /// Speeds up to <paramref name="start"/> x cap pass unchanged; above that they ease towards the cap
+        /// (never past it) along a smooth curve with no kink, so a harder fling always goes a bit further.
+        /// </summary>
+        static float SoftCap(float speed, float cap, float start)
+        {
+            float knee = cap * start;
+            if (speed <= knee) return speed;
+            float room = cap - knee;
+            return knee + room * (1f - Mathf.Exp(-(speed - knee) / Mathf.Max(0.001f, room)));
+        }
+
+        Vector3 _boost;
+        float _boostUntil;
+
+        /// <summary>Flies the body at this velocity for a moment (hands let go). Used by PlayerAbility.</summary>
+        public void Boost(Vector3 velocity, float seconds)
+        {
+            _boost = velocity;
+            _boostUntil = Time.time + seconds;
         }
 
         /// <summary>Moves the player so their head stands over the given point.</summary>

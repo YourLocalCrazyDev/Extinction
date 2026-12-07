@@ -4,12 +4,32 @@ namespace Extinction.Game
 {
     /// <summary>
     /// Little sounds made in code (no audio files needed): a squeaky pop, a bird screech,
-    /// a foghorn, countdown beeps and a win jingle.
+    /// a foghorn, countdown beeps, a win jingle, and the game-feel sounds: a soft thud when a hand
+    /// touches a surface, a crunch for a catch and a hollow "thunk" for the shell tuck.
     /// </summary>
     public static class Sfx
     {
         const int Rate = 22050;
-        static AudioClip _pop, _screech, _horn, _beep, _go, _jingle, _pickup;
+        static AudioClip _pop, _screech, _horn, _beep, _go, _jingle, _pickup, _thud, _crunch, _tuck;
+
+        /// <summary>Hand meets a surface: a short, low, dull knock (quiet; plays a lot).</summary>
+        public static AudioClip Thud => _thud ??= Make("Thud", 0.09f, t =>
+            (Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(180f, 90f, t / 0.09f) * t) * 0.7f + (Random.value - 0.5f) * 0.5f) * Mathf.Exp(-t * 45f));
+
+        /// <summary>A catch: a sharp noisy snap with a low body under it.</summary>
+        public static AudioClip Crunch => _crunch ??= Make("Crunch", 0.32f, t =>
+        {
+            float noise = (Random.value - 0.5f) * Mathf.Exp(-t * 18f) * 1.2f;
+            float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(140f, 60f, t / 0.32f) * t) * Mathf.Exp(-t * 9f) * 0.8f;
+            return noise + body;
+        });
+
+        /// <summary>Shell tuck: a hollow wooden "thunk" that bends down.</summary>
+        public static AudioClip Tuck => _tuck ??= Make("Tuck", 0.22f, t =>
+        {
+            float f = Mathf.Lerp(420f, 160f, Mathf.Sqrt(t / 0.22f));
+            return (Mathf.Sin(2f * Mathf.PI * f * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * f * 2.7f * t)) * 0.45f * Mathf.Exp(-t * 16f);
+        });
 
         public static AudioClip Pop => _pop ??= Make("Pop", 0.35f, t =>
         {

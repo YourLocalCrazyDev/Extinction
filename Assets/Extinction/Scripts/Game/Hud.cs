@@ -71,6 +71,9 @@ namespace Extinction.Game
             RefreshCounter();
             Seaweed.Changed += OnSeaweedChanged;
             Seaweed.Awarded += OnSeaweedAwarded;
+
+            // The objective arrow low in view (only shows during a round, when the mode has a goal for you).
+            ObjectiveArrow.Create(transform, Distance);
         }
 
         // ------------------------------------------------------------------ seaweed counter and popups

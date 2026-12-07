@@ -14,7 +14,7 @@ namespace Extinction.Game
     public class EscapeMode : GameModeManager
     {
         public int waves = 3;
-        public float waveSeconds = 35f;
+        public float waveSeconds = 30f;
         public float holdSeconds = 4f;
         [Tooltip("Forward points out to sea: past this plane a turtle is safe.")]
         public Transform waterLine;
@@ -116,6 +116,7 @@ namespace Extinction.Game
                     {
                         Hud.Show("SAFE!", "Wait for the others", new Color(0.55f, 0.85f, 1f), 1.5f);
                         Economy.Seaweed.Award(Economy.Seaweed.OceanReward, "reached the ocean");
+                        Feedback.Score();
                     }
                     Dismember.Puff(p.Position, 5);
                 }
@@ -137,6 +138,14 @@ namespace Extinction.Game
             if (TurtlesLeft() == 0) return Role.Bird;
             if (_done) return Role.Turtle;
             return null;
+        }
+
+        /// <summary>Turtle: the ocean, once the horn has gone and you're still on the sand. Bird: the nearest turtle.</summary>
+        public override ObjectiveInfo? Objective(Participant me)
+        {
+            if (me.role == Role.Bird) return base.Objective(me);
+            if (_holding || me.Safe || waterLine == null) return null;
+            return new ObjectiveInfo(SeaPoint(me.Position), "OCEAN", UI.UiTheme.Aqua);
         }
     }
 }

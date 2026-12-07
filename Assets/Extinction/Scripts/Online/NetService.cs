@@ -29,7 +29,7 @@ namespace Extinction.Online
         public const string PlayerPrefab = "ExtNetPlayer";
         public const string RoomPrefab = "ExtNetRoom";
         const string MutedKey = "Extinction.Muted";
-        const float VoteSeconds = 12f;
+        const float VoteSeconds = 10f;
         const float LoadBuffer = 6f;
 
         public static NetService Instance { get; private set; }
@@ -338,7 +338,7 @@ namespace Extinction.Online
                     bool ended = NetPlayer.All.Any(p => p != null && InRoster(p.ClientId) && p.EndedRound == room.round);
                     if (ended || Now > room.matchStart + 900d)
                     {
-                        room.phaseEnds = Now + 9d; // results, then everyone is back in the lobby
+                        room.phaseEnds = Now + 5d; // short results, then back to the lobby (quick play: straight into the next vote)
                         room.phase = (int)RoomPhase.Result;
                     }
                     break;
@@ -473,6 +473,8 @@ namespace Extinction.Online
         }
 
         public void ReportLocalCaught() { if (_me != null) _me.SetCaught(true); }
+
+        public void ReportAbility() { if (_me != null) _me.SendAbility(); }
 
         public void MatchEnded()
         {

@@ -36,12 +36,20 @@ namespace Extinction.Game
             }
         }
 
-        public bool Huntable => role == Role.Turtle && !Caught && !Safe;
+        /// <summary>Can the bird catch this one right now? (A turtle, not caught, not safe, not mid shell-tuck.)</summary>
+        public bool Huntable => role == Role.Turtle && !Caught && !Safe && !Protected;
+
+        /// <summary>True during a shell tuck: can't be caught. See <see cref="ProtectFor"/>.</summary>
+        public bool Protected => Time.time < _protectedUntil;
+        float _protectedUntil;
+
+        /// <summary>Can't be caught for this many seconds (the turtle's shell-tuck dodge).</summary>
+        public void ProtectFor(float seconds) => _protectedUntil = Mathf.Max(_protectedUntil, Time.time + seconds);
 
         void OnEnable() { if (!All.Contains(this)) All.Add(this); }
         void OnDisable() { All.Remove(this); }
 
         public void MarkCaught() => Caught = true;
-        public void ResetForRound() { Caught = false; Safe = false; Carrying = null; }
+        public void ResetForRound() { Caught = false; Safe = false; Carrying = null; _protectedUntil = 0f; }
     }
 }

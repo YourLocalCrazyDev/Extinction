@@ -22,7 +22,7 @@ namespace Extinction.Game
         /// <summary>Fired when anyone's vote changes (voter id, map). For the network layer later.</summary>
         public static event Action<string, GameMap> VoteCast;
 
-        public float seconds = 12f;
+        public float seconds = 10f;
         public GameMode mode;
         /// <summary>Online: the room's host ends the vote and the network layer loads the map.</summary>
         public bool networked;

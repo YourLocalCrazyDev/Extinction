@@ -377,7 +377,7 @@ namespace Extinction.EditorTools
 
             RectBounds(-BeachHalfWidth - 2f, BeachHalfWidth + 2f, -9f, BeachWaterZ + 14f, 14f);
 
-            var escape = AddEscape(Vector3.zero, new Vector3(0f, 0f, BeachWaterZ), Vector3.forward, new Vector3(0f, 0f, 29f), new Vector3(0f, 0f, 28f), 40f,
+            var escape = AddEscape(Vector3.zero, new Vector3(0f, 0f, BeachWaterZ), Vector3.forward, new Vector3(0f, 0f, 29f), new Vector3(0f, 0f, 28f), 30f,
                 props => SignBoard(props, OnGround(-3.2f, 5.2f), Quaternion.Euler(0f, -12f, 0f), "TO THE\nSEA  ^"));
             var purge = AddPurge(Vector3.zero, Vector3.forward, new Vector3(0f, 0f, 39f), new Vector3(0f, 0f, 22f));
             FinishMap(scene, level, Game.GameMap.Beach, escape, purge);

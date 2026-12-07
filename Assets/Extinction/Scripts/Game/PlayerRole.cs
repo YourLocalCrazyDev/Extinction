@@ -32,7 +32,24 @@ namespace Extinction.Game
         bool _carrying;
         Rigidbody _rb;
 
-        void Awake() => _rb = GetComponent<Rigidbody>();
+        void Awake()
+        {
+            _rb = GetComponent<Rigidbody>();
+            // Every game-mode rig gets the special move (shell tuck / dive); no scene rebuild needed.
+            var ability = GetComponent<PlayerAbility>();
+            if (ability == null) ability = gameObject.AddComponent<PlayerAbility>();
+            ability.rig = this;
+        }
+
+        /// <summary>
+        /// A short burst of speed (the tuck roll or the bird's dive), in VR or PC mode.
+        /// For <paramref name="seconds"/> it overrides normal movement, so it can't be cancelled by walking.
+        /// </summary>
+        public void Boost(Vector3 velocity, float seconds)
+        {
+            if (desktop != null && desktop.IsActive) desktop.Boost(velocity, seconds);
+            else if (arms != null && arms.enabled) arms.Boost(velocity, seconds);
+        }
 
         public void SetRole(Role role)
         {

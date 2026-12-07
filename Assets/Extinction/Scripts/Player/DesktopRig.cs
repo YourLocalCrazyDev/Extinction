@@ -214,6 +214,16 @@ namespace Extinction.Player
                 cameraTransform.localPosition = new Vector3(0f, eyeHeight, 0f);
         }
 
+        Vector3 _boost;
+        float _boostUntil;
+
+        /// <summary>Moves at this velocity for a moment, ignoring WASD (the tuck roll and the bird's dive).</summary>
+        public void Boost(Vector3 velocity, float seconds)
+        {
+            _boost = velocity;
+            _boostUntil = Time.time + seconds;
+        }
+
         public void SetYaw(float yaw)
         {
             _yaw = yaw;
@@ -251,6 +261,17 @@ namespace Extinction.Player
                 if (kb != null && (kb.leftCtrlKey.isPressed || kb.cKey.isPressed)) fly += Vector3.down;
                 if (fly.sqrMagnitude > 1f) fly.Normalize();
                 _rb.linearVelocity = fly * ghostSpeed * (run ? 2f : 1f);
+                _jumpQueued = false;
+                return;
+            }
+
+            // A boost (tuck roll / dive) is in charge until it runs out; gravity still pulls.
+            if (Time.time < _boostUntil)
+            {
+                Vector3 bv = _boost;
+                bv.y = Mathf.Max(_rb.linearVelocity.y, _boost.y);
+                _boost.y = 0f; // the upward kick only on the first step
+                _rb.linearVelocity = bv;
                 _jumpQueued = false;
                 return;
             }
@@ -327,7 +348,7 @@ namespace Extinction.Player
             GUI.DrawTexture(new Rect(cx - 2f, cy - 2f, 4f, 4f), Texture2D.whiteTexture);
             GUI.color = new Color(1f, 1f, 1f, 0.85f);
             GUI.Label(new Rect(12f, 10f, 700f, 22f),
-                "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · Esc free mouse");
+                "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · E / right click: tuck or dive · Esc free mouse");
             GUI.Label(new Rect(12f, 30f, 900f, 22f),
                 $"Next role: {Game.GameSession.ForcedRoleLabel}  (B bird · T turtle · R random)   Seaweed: {Economy.Seaweed.Label}" +
                 (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Game.GameSession.LobbyScene ? "   Backspace: back to lobby" : ""));

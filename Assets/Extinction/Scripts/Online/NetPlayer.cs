@@ -28,6 +28,7 @@ namespace Extinction.Online
         [RealtimeProperty(12, true, true)] int _requestMode;  // mode hole this player dropped into
         [RealtimeProperty(13, true, true)] int _requestSeq;   // bumps on every request
         [RealtimeProperty(14, true, true)] int _endedRound;   // the last round this player finished
+        [RealtimeProperty(15, true, true)] int _abilitySeq;   // bumps every time they tuck (turtle) or dive (bird)
     }
 
     /// <summary>
@@ -100,6 +101,7 @@ namespace Extinction.Online
                 previous.caughtDidChange -= CaughtChanged;
                 previous.catchSeqDidChange -= CatchSeqChanged;
                 previous.carryEggDidChange -= CarryChanged;
+                previous.abilitySeqDidChange -= AbilityChanged;
             }
             if (current == null) return;
             if (current.isFreshModel)
@@ -114,6 +116,7 @@ namespace Extinction.Online
             current.caughtDidChange += CaughtChanged;
             current.catchSeqDidChange += CatchSeqChanged;
             current.carryEggDidChange += CarryChanged;
+            current.abilitySeqDidChange += AbilityChanged;
         }
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -239,6 +242,12 @@ namespace Extinction.Online
         public void MarkEnded(int round)
         {
             if (model != null && IsMine) model.endedRound = round;
+        }
+
+        /// <summary>I used my special move: bump the counter so everyone else plays it on my copy.</summary>
+        public void SendAbility()
+        {
+            if (model != null && IsMine) model.abilitySeq = model.abilitySeq + 1;
         }
 
         public void SetCaught(bool caught)
@@ -424,6 +433,26 @@ namespace Extinction.Online
             var manager = GameModeManager.Instance;
             var me = manager != null ? manager.LocalPlayer : null;
             if (me != null && !me.Caught) manager.Catch(me, head != null ? head.position : me.Position);
+        }
+
+        /// <summary>
+        /// Someone else used their special move. A turtle tucks (and can't be caught here for the same
+        /// 0.6 s, so my bird won't catch them mid-tuck); a bird screeches from where it is.
+        /// </summary>
+        void AbilityChanged(NetPlayerModel m, int seq)
+        {
+            if (IsMine || Participant == null || seq <= 0) return;
+            if (Role == Role.Turtle)
+            {
+                Participant.ProtectFor(0.6f);
+                ShellTuck.Play(_shown, 0.6f);
+                Sfx.Play(Sfx.Tuck, Participant.Position, 0.8f);
+            }
+            else
+            {
+                Vector3 at = head != null ? head.position : Participant.Position + Vector3.up * 2f;
+                Sfx.Play(Sfx.Screech, at, 1f, 1.1f);
+            }
         }
 
         void CarryChanged(NetPlayerModel m, int egg)

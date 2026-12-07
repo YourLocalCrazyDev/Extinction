@@ -129,7 +129,7 @@ namespace Extinction.Game
             {
                 TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
                 Tick();
-                Hud.Status(StatusLine());
+                Hud.Status(StatusLine() + AbilityTag());
                 bool urgent = TimeLeft > 0f && TimeLeft <= 10f;
                 Hud.Urgent(urgent);
                 if (bigTimer != null)
@@ -166,6 +166,19 @@ namespace Extinction.Game
             }
             GameSession.RevotePending = revote;
             GameSession.ReturnToLobby();
+        }
+
+        /// <summary>"   TUCK ready" / "   DIVE 3" on the status bar, so you know when your move is back.</summary>
+        string AbilityTag()
+        {
+            var ability = PlayerAbility.Local;
+            var me = LocalPlayer;
+            if (ability == null || me == null || me.Caught) return "";
+            string name = me.role == Role.Bird ? "DIVE" : "TUCK";
+            float left = ability.CooldownLeft;
+            return left <= 0f
+                ? $"   <color={UiTheme.Html(UiTheme.Aqua)}>{name} ready</color>"
+                : $"   <color=#9a9a9a>{name} {Mathf.CeilToInt(left)}</color>";
         }
 
         /// <summary>Seaweed paid to the local player since the round started (shown on the result banner).</summary>
@@ -352,10 +365,40 @@ namespace Extinction.Game
             }
             if (p.isLocal)
             {
+                Feedback.CatchMoment(true, at); // slow-mo, coral flash, crunch, big rumble
                 localRig.BecomeGhost();
                 Hud.Show("CAUGHT!", DesktopRig.PcModeActive ? "Spectating: fly with WASD, Space, Ctrl" : "Spectating: hold a trigger to fly", new Color(1f, 0.55f, 0.5f), 3f);
             }
+            else if (catcher != null && catcher.isLocal)
+            {
+                Feedback.CatchMoment(false, at);
+                int left = TurtlesLeft();
+                Hud.Show("GOT ONE!", left > 0 ? $"{p.displayName}  ·  {left} left" : p.displayName, UiTheme.Sun, 1.2f, UiTheme.Icon.Bird);
+            }
             OnTurtleCaught(p);
+        }
+
+        /// <summary>
+        /// Where the HUD arrow should point the local player right now, or null for nothing.
+        /// Default: the bird points at the nearest turtle it can catch; a turtle gets a warning arrow at
+        /// the bird when it's within 14 m. Modes with a clear goal (eggs, the sea) override this.
+        /// </summary>
+        public virtual ObjectiveInfo? Objective(Participant me)
+        {
+            if (me.role == Role.Bird)
+            {
+                var prey = NearestHuntable(me.Position);
+                return prey != null ? new ObjectiveInfo(prey.Position, "TURTLE", UiTheme.Sun) : (ObjectiveInfo?)null;
+            }
+            return BirdWarning(me);
+        }
+
+        /// <summary>A coral "BIRD!" arrow when the bird is close, so turtles know which way to run.</summary>
+        protected ObjectiveInfo? BirdWarning(Participant me, float within = 14f)
+        {
+            var bird = NearestBird(me.Position);
+            if (bird == null || (bird.Position - me.Position).sqrMagnitude > within * within) return null;
+            return new ObjectiveInfo(bird.Position, "BIRD!", UiTheme.Coral);
         }
 
         bool OnClick(Ray ray)
