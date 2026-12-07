@@ -80,6 +80,15 @@ namespace Extinction.Game
                 }
             }
 
+            // The local turtle grabs an egg just by reaching it (VR flipper touch and PC click also work).
+            var local = LocalPlayer;
+            if (local != null && local.role == Role.Turtle && !local.Caught && local.Carrying == null)
+            {
+                var near = NearestFreeEgg(local.Position);
+                if (near != null && Flat(local.Position - near.transform.position) < 1.1f)
+                    near.TryPickUp(local);
+            }
+
             // AI turtles: go for the nearest free egg, then run home.
             foreach (var ai in AiTurtles)
             {

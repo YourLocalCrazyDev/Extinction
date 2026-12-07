@@ -11,6 +11,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Extinction/Scenes/Purge.unity
+    guid: ebc6ff6bf49758844a276a9d806e08c8
+  - enabled: 1
+    path: Assets/Extinction/Scenes/EggSteal.unity
+    guid: e6075b26c9686da468b2c226d24468a2
+  - enabled: 1
+    path: Assets/Extinction/Scenes/EscapeTheIsland.unity
+    guid: b97bd36ef8eddc747899eaa3a21a8d1f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 38c6c1e4a445c0a419bd76f3f5be55f8, type: 2}

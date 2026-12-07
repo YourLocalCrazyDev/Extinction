@@ -119,7 +119,8 @@ namespace Extinction.Game
             if (_cube != null) return _cube;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _cube = tmp.GetComponent<MeshFilter>().sharedMesh;
-            Object.Destroy(tmp);
+            if (Application.isPlaying) Object.Destroy(tmp);
+            else Object.DestroyImmediate(tmp); // editor previews (screenshots)
             return _cube;
         }
     }

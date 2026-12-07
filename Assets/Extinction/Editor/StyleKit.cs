@@ -34,6 +34,10 @@ namespace Extinction.EditorTools
             EggShell, NestWall, Root;
         public static Material[] TurtleShells;
 
+        // The bird, game-mode bits and the maps.
+        public static Material BirdFeather, BirdSkin, BirdBeak, BirdEye, BirdTalon, Dust, Ghost, EggGlow,
+            JungleFloor, Ruin, Moss, Burrow, Seaweed, Foam, Canopy;
+
         public static readonly (string name, Color color)[] ShellPalette =
         {
             ("Sand", new Color(0.86f, 0.72f, 0.50f)),
@@ -62,7 +66,7 @@ namespace Extinction.EditorTools
         // ------------------------------------------------------------------ textures
 
         static Texture2D _sandTex, _rockTex, _woodTex, _driftTex, _barkTex, _leafTex, _grassTex, _waterTex,
-            _ropeTex, _skinTex, _signTex, _capTex, _eggTex, _wallTex;
+            _ropeTex, _skinTex, _signTex, _capTex, _eggTex, _wallTex, _featherTex, _jungleTex, _ruinTex, _mossTex;
         static Texture2D[] _shellTex;
 
         static void BuildTextures()
@@ -81,6 +85,10 @@ namespace Extinction.EditorTools
             _capTex = Paint("MushroomCap", 22, CapPixel);
             _eggTex = Paint("EggShell", 23, EggPixel);
             _wallTex = Paint("PackedSand", 24, WallPixel);
+            _featherTex = Paint("Feathers", 25, FeatherPixel);
+            _jungleTex = Paint("JungleFloor", 26, JunglePixel);
+            _ruinTex = Paint("RuinStone", 27, RuinPixel);
+            _mossTex = Paint("Moss", 28, MossPixel);
 
             _shellTex = new Texture2D[ShellPalette.Length];
             for (int i = 0; i < ShellPalette.Length; i++)
@@ -251,6 +259,51 @@ namespace Extinction.EditorTools
             return c;
         }
 
+        static Color FeatherPixel(int x, int y, Random r)
+        {
+            // Ragged near-black feathers: long downward streaks, a few torn lighter edges and oily blue glints.
+            int strand = (x + (int)(Noise(x, y, 0.2f, 8f) * 3f)) / 3;
+            float shade = Noise(strand * 5, y, 0.09f, 4f);
+            Color c = Color.Lerp(Hex("#0d0d12"), Hex("#1c1d26"), shade);
+            if ((x + (int)(Noise(x, y, 0.3f, 2f) * 4f)) % 3 == 0) c = Hex("#08080b"); // gaps between strands
+            int tip = (y + strand * 7) % 10;
+            if (tip == 0) c = Hex("#2b2c38"); // ragged feather tips
+            double s = r.NextDouble();
+            if (s < 0.05) c = Hex("#25395a");
+            else if (s < 0.07) c = Hex("#3b5582");
+            return c;
+        }
+
+        static Color JunglePixel(int x, int y, Random r)
+        {
+            // Dark loamy earth with leaf litter.
+            Color[] pal = { Hex("#5b4630"), Hex("#6a5236"), Hex("#735a3c"), Hex("#4f3d2a") };
+            Color c = Pick(pal, Noise(x, y, 0.2f, 5f) * 0.85f + (float)r.NextDouble() * 0.15f);
+            double s = r.NextDouble();
+            if (s < 0.06) c = Hex("#7b8a3e");
+            else if (s < 0.1) c = Hex("#9a7a45");
+            return c;
+        }
+
+        static Color RuinPixel(int x, int y, Random r)
+        {
+            // Old carved stone blocks: offset rows with dark mortar.
+            int row = y / 8;
+            int bx = (x + (row % 2) * 6) % 12;
+            Color[] pal = { Hex("#8d8a7c"), Hex("#9b9787"), Hex("#a7a391"), Hex("#858173") };
+            Color c = pal[(row * 3 + (x + (row % 2) * 6) / 12) % pal.Length];
+            if (y % 8 == 0 || bx == 0) c = Hex("#5d5a50");
+            else if (r.NextDouble() < 0.07) c = Color.Lerp(c, Hex("#6f8a4a"), 0.5f);
+            return c;
+        }
+
+        static Color MossPixel(int x, int y, Random r)
+        {
+            Color c = Color.Lerp(Hex("#4f7d35"), Hex("#77a548"), Noise(x, y, 0.25f, 12f));
+            if (r.NextDouble() < 0.07) c = Hex("#9cc760");
+            return c;
+        }
+
         // Shell plates: a small tiling Voronoi pattern with darker seams.
 
         static Color ShellPixel(int x, int y, Random r, Color baseColor)
@@ -314,6 +367,30 @@ namespace Extinction.EditorTools
             NestWall = Toon("NestWall", _wallTex, Color.white, vertexColor: true, rim: 0.1f, density: 0.35f);
             Root = Toon("Root", _barkTex, new Color(0.72f, 0.58f, 0.48f), vertexColor: true, rim: 0.15f, density: 1.5f);
 
+            // The bird: near-black ragged feathers with a faint oily blue sheen, bone-pale beak and talons,
+            // small pale glowing eyes.
+            BirdFeather = Toon("BirdFeather", _featherTex, Color.white, vertexColor: true, rim: 0.55f, rimColor: new Color(0.35f, 0.5f, 0.95f), gloss: 0.45f,
+                shade: new Color(0.45f, 0.45f, 0.7f), mapping: Mapping.Object, density: 1.4f);
+            BirdSkin = Toon("BirdSkin", null, new Color(0.13f, 0.12f, 0.15f), rim: 0.35f, rimColor: new Color(0.4f, 0.5f, 0.9f), gloss: 0.3f);
+            // Bone-pale and a little cool, with a faint glow so the warm sun doesn't turn it orange.
+            BirdBeak = Toon("BirdBeak", null, new Color(0.82f, 0.82f, 0.78f), rim: 0.15f, gloss: 0.35f, shade: new Color(0.55f, 0.58f, 0.7f),
+                emission: new Color(0.12f, 0.12f, 0.13f));
+            BirdEye = Toon("BirdEye", null, new Color(0.95f, 0.97f, 0.88f), rim: 0f, emission: new Color(3.2f, 3.4f, 2.6f));
+            // Scaly grey legs and fingers (vertex colours make the claw tips pale).
+            BirdTalon = Toon("BirdTalon", null, new Color(0.7f, 0.72f, 0.78f), vertexColor: true, rim: 0.2f, gloss: 0.4f,
+                shade: new Color(0.45f, 0.45f, 0.6f), emission: new Color(0.03f, 0.03f, 0.04f));
+            Dust = Toon("Dust", null, new Color(1f, 0.95f, 0.85f), rim: 0f, emission: new Color(0.35f, 0.33f, 0.3f));
+            Ghost = GhostMaterial();
+            EggGlow = Toon("EggGlow", _eggTex, Color.white, rim: 0.5f, rimColor: new Color(1f, 0.95f, 0.6f), gloss: 0.3f,
+                emission: new Color(0.35f, 0.3f, 0.12f), mapping: Mapping.Object, density: 3f);
+            JungleFloor = Toon("JungleFloor", _jungleTex, Color.white, vertexColor: true, rim: 0.1f, density: 0.5f);
+            Ruin = Toon("RuinStone", _ruinTex, Color.white, vertexColor: true, rim: 0.2f, density: 0.5f);
+            Moss = Toon("Moss", _mossTex, Color.white, vertexColor: true, rim: 0.3f, density: 1f);
+            Burrow = Toon("Burrow", null, new Color(0.18f, 0.12f, 0.08f), rim: 0f);
+            Seaweed = Toon("SeaweedLeaf", _leafTex, new Color(0.55f, 0.8f, 0.55f), vertexColor: true, rim: 0.3f, density: 2f);
+            Canopy = Toon("Canopy", _mossTex, new Color(0.85f, 1f, 0.8f), vertexColor: true, rim: 0.35f, shade: new Color(0.35f, 0.55f, 0.75f), density: 0.6f);
+            Foam = Toon("Foam", null, new Color(0.96f, 0.98f, 1f), rim: 0f, emission: new Color(0.25f, 0.27f, 0.3f));
+
             TurtleShells = new Material[ShellPalette.Length];
             for (int i = 0; i < ShellPalette.Length; i++)
                 TurtleShells[i] = Toon("TurtleShell_" + ShellPalette[i].name, _shellTex[i], Color.white, vertexColor: true, rim: 0.4f, gloss: 0.35f,
@@ -351,6 +428,31 @@ namespace Extinction.EditorTools
             mat.SetColor("_EmissionColor", emission ?? Color.black);
             mat.SetColor("_ShadeColor", shade ?? new Color(0.62f, 0.55f, 0.85f));
             mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>See-through pale blue for ghosts (URP Unlit, transparent, so it works on Quest).</summary>
+        static Material GhostMaterial()
+        {
+            string path = $"{MaterialFolder}/Ghost.mat";
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", new Color(0.75f, 0.9f, 1f, 0.38f));
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
         }

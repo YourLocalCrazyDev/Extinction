@@ -32,8 +32,8 @@ namespace Extinction.Game
         public float resultSeconds = 8f;
         public int aiTurtlesWithPlayer = 2;
         public int aiTurtlesVsBird = 4;
-        public float aiTurtleSpeed = 3.2f;
-        public float aiBirdSpeed = 4.2f;
+        public float aiTurtleSpeed = 3.4f;
+        public float aiBirdSpeed = 3.7f;
 
         public RoundState State { get; private set; } = RoundState.Intro;
         public float TimeLeft { get; protected set; }
@@ -245,7 +245,7 @@ namespace Extinction.Game
             agent.height = 2.2f;
             var motion = go.AddComponent<CreatureMotion>();
             motion.flap = true;
-            motion.bobHeight = 0.12f;
+            motion.bobHeight = 0.07f;
             motion.stepRate = 7f;
             go.AddComponent<BirdAI>();
             _spawned.Add(go);

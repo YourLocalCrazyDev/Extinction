@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 719120de07c9687438c1051dee4614b2, type: 3}
+  m_Name: GameArt
+  m_EditorClassIdentifier: Assembly-CSharp::Extinction.Game.GameArt
+  dust: {fileID: 2100000, guid: 538e1db5e40490d459c0247f77cf45a2, type: 2}
+  ghost: {fileID: 2100000, guid: 6e76b1e3a9cb7ec4da31ad5597992d85, type: 2}
+  eggGlow: {fileID: 2100000, guid: f946a1f1795da104d862ae4290f5353d, type: 2}
+  turtlePrefab: {fileID: 8142020875855514281, guid: 55c36fe7f09e69644b577f9cf0449166, type: 3}
+  birdPrefab: {fileID: 7561335554676029802, guid: c63cd1ba0d15995428f33b388a19acd1, type: 3}

@@ -18,11 +18,11 @@ namespace Extinction.EditorTools
     public static class ScreenshotTaker
     {
         public static string Folder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Screenshots"));
-        static string LobbyFolder => Path.Combine(Folder, "lobby");
-        static string ModelFolder => Path.Combine(Folder, "models");
+        public static string LobbyFolder => Path.Combine(Folder, "lobby");
+        public static string ModelFolder => Path.Combine(Folder, "models");
 
-        static readonly Vector3 Studio = new Vector3(600f, 0f, 0f);
-        static readonly Color Backdrop = new Color(0.86f, 0.84f, 0.80f);
+        public static readonly Vector3 Studio = new Vector3(600f, 0f, 0f);
+        public static readonly Color Backdrop = new Color(0.86f, 0.84f, 0.80f);
 
         [MenuItem("Extinction/Take Screenshots (lobby + models)")]
         public static void TakeAll()
@@ -39,7 +39,7 @@ namespace Extinction.EditorTools
             Debug.Log("[Extinction] Screenshots saved to " + Folder);
         }
 
-        static void Clean(string folder)
+        public static void Clean(string folder)
         {
             Directory.CreateDirectory(folder);
             foreach (var f in Directory.GetFiles(folder, "*.png"))
@@ -180,7 +180,7 @@ namespace Extinction.EditorTools
             Object.DestroyImmediate(copy);
         }
 
-        static Bounds RenderBounds(GameObject go)
+        public static Bounds RenderBounds(GameObject go)
         {
             var b = new Bounds(go.transform.position, Vector3.zero);
             bool first = true;
@@ -193,24 +193,24 @@ namespace Extinction.EditorTools
         }
 
         /// <summary>Moves an object so it stands on the studio floor, centred.</summary>
-        static void Place(GameObject go)
+        public static void Place(GameObject go)
         {
             var b = RenderBounds(go);
             go.transform.position += new Vector3(Studio.x - b.center.x, Studio.y - b.min.y, Studio.z - b.center.z);
         }
 
-        static void ModelShot(string name, GameObject go, float yaw, float pitch, float framing, Vector3? focus = null)
+        public static void ModelShot(string name, GameObject go, float yaw, float pitch, float framing, Vector3? focus = null, float focusRadius = 0.28f)
         {
             var b = RenderBounds(go);
             Vector3 centre = focus ?? b.center;
-            float radius = focus.HasValue ? 0.28f : Mathf.Max(0.2f, b.extents.magnitude);
+            float radius = focus.HasValue ? focusRadius : Mathf.Max(0.2f, b.extents.magnitude);
             const float fov = 35f;
             float distance = radius * framing / Mathf.Sin(fov * 0.5f * Mathf.Deg2Rad) * 1.08f;
             Vector3 dir = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward;
             Shot(ModelFolder, name, centre + dir * distance, centre, fov, 1280, 720, Backdrop);
         }
 
-        static void Shot(string folder, string name, Vector3 position, Vector3 lookAt, float fov = 70f,
+        public static void Shot(string folder, string name, Vector3 position, Vector3 lookAt, float fov = 70f,
             int width = 1600, int height = 900, Color? background = null)
         {
             var go = new GameObject("ScreenshotCamera");
@@ -261,15 +261,22 @@ namespace Extinction.EditorTools
 
     public static class BuildAllTools
     {
-        /// <summary>Look + turtle + lobby + screenshots in one go (used by batch builds).</summary>
+        /// <summary>Look + turtle + bird + lobby + game maps + screenshots in one go (used by batch builds).</summary>
         [MenuItem("Extinction/Build Everything")]
         public static void BuildEverything()
         {
             StyleKit.BuildAll();
             TurtleBuilder.Build();
+            BirdBuilder.Build();
             LobbyBuilder.Build();
+            MapBuilder.BuildAll();
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
                 ScreenshotTaker.TakeAll();
+                MapBuilder.TakeGameShots();
+                UnityEditor.SceneManagement.EditorSceneManager.OpenScene(LobbyBuilder.ScenePath);
+            }
             else
                 Debug.LogWarning("[Extinction] No graphics device (-nographics): skipping screenshots.");
         }

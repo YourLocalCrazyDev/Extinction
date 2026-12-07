@@ -1,0 +1,106 @@
+# How Extinction works
+
+An overview of the game's systems and where their code lives. Everything visual (models,
+textures, materials, scenes) is **generated from code** by the editor tools, so to change how
+something looks you change its builder script and rebuild (menu **Extinction**).
+
+## Folders
+
+| Folder | What's in it |
+| --- | --- |
+| `Assets/Extinction/Scripts/Movement` | Arm locomotion (how you move in VR) |
+| `Assets/Extinction/Scripts/Player` | PC test mode (`DesktopRig`) |
+| `Assets/Extinction/Scripts/Avatar` | `TurtleAvatar`: drives a body (turtle or bird) from the head and hands |
+| `Assets/Extinction/Scripts/Lobby` | The lobby computer, keyboard keys, mode holes, poking |
+| `Assets/Extinction/Scripts/Game` | Game modes, roles, AI, catching, eggs, ghosts, HUD, sounds |
+| `Assets/Extinction/Scripts/Economy` | Seaweed (the currency) |
+| `Assets/Extinction/Scripts/Visuals` | Small visual helpers (lighting setup, bobbing, blinking) |
+| `Assets/Extinction/Editor` | The builders that generate everything, screenshots, play test |
+| `Assets/Extinction/Art` | Generated textures, materials, meshes and prefabs (don't edit by hand) |
+| `Assets/Extinction/Scenes` | `Lobby`, `Purge`, `EggSteal`, `EscapeTheIsland` (generated) |
+| `Assets/Extinction/Resources/GameArt.asset` | Prefabs/materials the game code loads at runtime |
+| `Assets/Extinction/Shaders` | The toon shader and the pixel sky |
+| `docs/` | This file and the changelog |
+
+## Movement (VR)
+
+`ArmLocomotion` (Movement): there's no joystick. Your hands are physics probes; when a flipper
+touches a surface and you push, your body moves the other way, and flinging off a surface jumps.
+You can climb anything with a collider. The bird gets longer reach and a bigger jump
+(`PlayerRole` sets these when your role changes).
+
+## PC test mode
+
+`DesktopRig` (Player) switches on by itself when no headset is running (or with
+**Extinction > Play In PC Mode**, or the `-desktop` flag in a build): mouse look, WASD, Shift to
+run, Space to jump (the bird glides if you hold it), left click to poke / catch / grab. B / T / R
+pick your next role (bird / turtle / random). Backspace goes back to the lobby. Seaweed is
+infinite in PC mode.
+
+## The avatar (turtle and bird)
+
+`TurtleAvatar` (Avatar) puts the head where the headset is, swings the body under it, puts the
+hands on the controllers and stretches the neck and arms between them each frame, so parts never
+float apart. Both the turtle and the bird use it. You only see your own hands/arms; the rest of
+your body just casts a shadow.
+
+- `TurtleBuilder` (Editor) makes the turtle prefab: no legs, round head, dot eyes, smile, cream
+  belly, banded shell in 4 colours whose rim shows round the body from the front.
+- `BirdBuilder` (Editor) makes the bird prefab: ragged black feathers, long neck, hooked beak,
+  4 glowing eyes, clawed wing-hands, skinny talon legs.
+
+## The lobby
+
+Built by `LobbyBuilder`. The computer (`ComputerTerminal`) has a keyboard of pokable keys
+(`PokeKey`): poke them with a flipper tip (`Fingertip`) in VR, or click in PC mode. Three holes in
+the floor (`ModeHole`) start a game mode when you drop in (`GameSession.StartMode` loads that map).
+
+## Game modes
+
+`GameSession` remembers the chosen mode, forced role and last result between scenes.
+`GameModeManager` runs a round: decides roles, spawns the AI, role reveal (3 s), countdown (5 s),
+play, result (+ seaweed via `Seaweed.AwardRound`), then back to the lobby. Each mode is a small
+subclass with its own rules:
+
+- `PurgeMode`: 3:00 timer; turtles win if anyone survives it, the bird wins by catching them all.
+- `EggStealMode`: 3 `StealEgg`s in 3 nests; carry them to the home burrow within 4:00. Walking into
+  an egg (or touching/clicking it) picks it up; carriers are slower; a caught carrier drops it and it
+  goes home after 10 s.
+- `EscapeMode`: 3 waves. Turtles wait in the nest (safe) until the horn, then run for the sea;
+  reaching the water makes you safe for that wave; anyone still on the sand at the end of a wave is out.
+
+`Participant` is anyone in the round (you, AI, and later network players): role, caught, safe,
+carrying. `PlayerRole` switches your rig between the turtle and bird bodies and turns you into a
+spectator ghost when caught. `Hud` shows the big messages and the status line in front of your eyes.
+
+## The bird and catching
+
+As the bird you catch a turtle by touching it with a wing-hand (VR) or clicking it within reach
+(PC); `CatchTarget` sits on each turtle. `GameModeManager.Catch` marks it caught, `Dismember.Pop`
+bursts it into its pieces (head, shell, body, arms) with dust and a pop, and an AI turtle comes back
+as a `GhostTurtle`. Sounds are made in code by `Sfx` (no audio files).
+
+## AI
+
+`TurtleAI` and `BirdAI` (CreatureAI.cs) walk on a navmesh baked into each map by `MapBuilder`.
+Turtles flee the bird when it's within 7 m and otherwise go where the mode says (an egg, home, the
+sea) or wander; the bird chases the nearest catchable turtle, screeches when close and rests 3.5 s
+after a catch. `CreatureMotion` adds simple bobbing and arm swinging. Speeds are on the mode object
+in each scene (`aiTurtleSpeed`, `aiBirdSpeed`).
+
+## Maps
+
+`MapBuilder` (Editor) generates the three maps: ground shape from a height function, props
+(rocks, hollow logs, ruins, trees, nests, burrow, driftwood...), invisible walls round the edge,
+the ocean, spawn points, the mode object, the player rig and the navmesh. Textures are projected
+in world space by the toon shader, so nothing gets stretched. Meshes are kept simple and
+combined where possible for Quest.
+
+## Building and checking
+
+- **Extinction > Build Everything**: rebuilds the look, turtle, bird, lobby, the 3 maps and all
+  screenshots (into `Screenshots/`, git-ignored; review copies go on the `screenshots` branch).
+- **Extinction > Play Test All Modes**: plays every mode as a turtle and as the bird at 4x speed
+  in PC mode and logs `[PlayTest]` lines (state, clock, AI moving, catches, eggs).
+- From the command line: `Unity.exe -batchmode -projectPath <project> -executeMethod
+  Extinction.EditorTools.MapBuilder.BatchBuildAll -quit`.

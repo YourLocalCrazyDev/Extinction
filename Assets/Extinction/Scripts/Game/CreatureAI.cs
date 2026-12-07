@@ -100,7 +100,7 @@ namespace Extinction.Game
     {
         public float catchRadius = 1.1f;
         public float catchHeight = 2.2f;
-        public float cooldown = 2.5f;
+        public float cooldown = 3.5f;
         public float screechRange = 7f;
 
         NavMeshAgent _agent;

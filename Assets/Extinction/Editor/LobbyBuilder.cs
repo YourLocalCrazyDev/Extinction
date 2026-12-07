@@ -82,6 +82,7 @@ namespace Extinction.EditorTools
 
             _rng = new Random(1234);
             _meshCounter = 0;
+            MeshPrefix = "Lobby";
             _void = StyleKit.Toon("HoleVoid", null, Color.black, rim: 0f);
             ClearOldLobbyMeshes();
 
@@ -261,7 +262,7 @@ namespace Extinction.EditorTools
 
         // ================================================================== helpers
 
-        static Mesh SaveMesh(Mesh mesh, string name) => MeshKit.Save(mesh, $"Lobby_{name}_{_meshCounter++:000}");
+        static Mesh SaveMesh(Mesh mesh, string name) => MeshKit.Save(mesh, $"{MeshPrefix}_{name}_{_meshCounter++:000}");
 
         static void ClearOldLobbyMeshes()
         {
@@ -286,6 +287,12 @@ namespace Extinction.EditorTools
         }
 
         static float Range(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
+
+        /// <summary>Seeds the random scatter used by the public plant builders (palms, ferns, grass), for other builders.</summary>
+        public static void Seed(int seed) => _rng = new Random(seed);
+
+        /// <summary>Lets other builders name their meshes with their own prefix through the plant helpers.</summary>
+        public static string MeshPrefix = "Lobby";
 
         static Transform Group(string name, Transform parent, Vector3 pos, Quaternion rot)
         {
@@ -362,7 +369,7 @@ namespace Extinction.EditorTools
             return l;
         }
 
-        static void SetLayerRecursively(GameObject go, int layer)
+        public static void SetLayerRecursively(GameObject go, int layer)
         {
             go.layer = layer;
             foreach (Transform child in go.transform)
@@ -1157,7 +1164,7 @@ namespace Extinction.EditorTools
 
         // ================================================================== player
 
-        static TurtleAvatar BuildPlayerRig(Vector3 spawnPos, GameObject turtlePrefab)
+        public static TurtleAvatar BuildPlayerRig(Vector3 spawnPos, GameObject turtlePrefab)
         {
             int playerLayer = LayerMask.NameToLayer(ProjectSetup.PlayerLayerName);
             if (playerLayer < 0) playerLayer = ProjectSetup.PlayerLayerIndex;
@@ -1258,12 +1265,12 @@ namespace Extinction.EditorTools
             return avatar;
         }
 
-        static void AddFingertip(Transform flipper, XRNode node, int layer)
+        public static void AddFingertip(Transform flipper, XRNode node, int layer, float reach = 0.22f)
         {
             var go = new GameObject("Fingertip");
             go.layer = layer;
             go.transform.SetParent(flipper, false);
-            go.transform.localPosition = new Vector3(0f, 0f, 0.22f);
+            go.transform.localPosition = new Vector3(0f, 0f, reach);
             var sphere = go.AddComponent<SphereCollider>();
             sphere.isTrigger = true;
             sphere.radius = 0.018f;
