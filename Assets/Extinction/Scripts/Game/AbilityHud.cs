@@ -32,14 +32,14 @@ namespace Extinction.Game
 
         void Build()
         {
-            _card = UiTheme.Panel(transform, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.4f, 0.13f), PanelStyle.Sea, 0.02f, 98);
+            _card = UiTheme.Panel(transform, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.4f, 0.13f), PanelStyle.Dark, 0.02f, 98);
             _icon = UiTheme.IconObject(transform, UiTheme.Icon.Bird, new Vector3(-0.14f, 0f, 0f), 0.08f, 101);
-            _label = UiTheme.Text(transform, "Name", new Vector3(0.045f, 0.02f, 0f), 0.22f, TextKind.Body);
+            _label = UiTheme.Text(transform, "Name", new Vector3(0.045f, 0.02f, 0f), 0.27f, TextKind.Body); // >= UiTheme.ReadableSize(1.6 m)
             _label.gameObject.layer = 0;
             _label.rectTransform.sizeDelta = new Vector2(0.3f, 0.06f);
             _label.sortingOrder = 101;
             _barBack = Bar("BarBack", new Color(0f, 0f, 0f, 0.5f), 100);
-            _bar = Bar("Bar", UiTheme.Aqua, 101);
+            _bar = Bar("Bar", UiTheme.Phosphor, 101);
             _juice = gameObject.AddComponent<UiJuice>();
             SetVisible(false);
         }
@@ -98,8 +98,8 @@ namespace Extinction.Game
             float fill = total > 0f ? 1f - Mathf.Clamp01(left / total) : 1f;
             _bar.transform.localScale = new Vector3(BarWidth * fill, 0.018f, 1f);
             _bar.transform.localPosition = new Vector3(0.045f - BarWidth * (1f - fill) * 0.5f, -0.035f, -0.001f);
-            _bar.color = ready ? UiTheme.Aqua : UiTheme.SandDark;
-            _label.color = ready ? UiTheme.Cream : new Color(0.6f, 0.6f, 0.6f);
+            _bar.color = ready ? UiTheme.Phosphor : UiTheme.BoneDim;
+            _label.color = ready ? UiTheme.Bone : new Color(0.6f, 0.6f, 0.6f);
             _icon.color = ready ? Color.white : new Color(0.5f, 0.5f, 0.5f);
 
             if (ready && !_wasReady) { _juice.Pop(0.35f); Sfx.Play(Sfx.Beep, null, 0.2f, 1.4f); } // recharged
@@ -188,7 +188,7 @@ namespace Extinction.Game
             go.transform.SetParent(hud, false);
             go.transform.localPosition = localPos;
             var tag = go.AddComponent<BotModeTag>();
-            tag._text = UI.UiTheme.Text(go.transform, "Label", Vector3.zero, 0.24f, UI.TextKind.Body, UI.UiTheme.Coral);
+            tag._text = UI.UiTheme.Text(go.transform, "Label", Vector3.zero, 0.24f, UI.TextKind.Body, UI.UiTheme.Blood);
             tag._text.gameObject.layer = 0;
             tag._text.rectTransform.sizeDelta = new Vector2(0.4f, 0.06f);
             tag._text.sortingOrder = 101;

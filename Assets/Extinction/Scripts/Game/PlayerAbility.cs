@@ -83,12 +83,11 @@ namespace Extinction.Game
             _wasPressed = pressed;
         }
 
-        /// <summary>A or X on either controller, or E / right mouse button in PC mode.</summary>
+        /// <summary>A or X on either controller, or E in PC mode (the mouse buttons are the arms now).</summary>
         static bool ButtonHeld()
         {
             if (DesktopRig.PcModeActive)
-                return (Keyboard.current != null && Keyboard.current.eKey.isPressed) ||
-                       (Mouse.current != null && Mouse.current.rightButton.isPressed);
+                return Keyboard.current != null && Keyboard.current.eKey.isPressed;
             foreach (var node in new[] { XRNode.LeftHand, XRNode.RightHand })
             {
                 var dev = InputDevices.GetDeviceAtXRNode(node);
@@ -108,7 +107,7 @@ namespace Extinction.Game
                 me.ProtectFor(tuckSeconds);
                 rig.Boost(forward * tuckRollSpeed + Vector3.up * 1.2f, tuckSeconds * 0.6f);
                 Sfx.Play(Sfx.Tuck, me.Position, 0.8f);
-                Hud.Show("TUCK!", null, UI.UiTheme.Aqua, 0.5f, UI.UiTheme.Icon.Turtle);
+                Hud.Show("TUCK!", null, UI.UiTheme.Phosphor, 0.5f, UI.UiTheme.Icon.Turtle);
             }
             else
             {
@@ -121,32 +120,32 @@ namespace Extinction.Game
                         // A long, low, fast glide: further than the dive, no screech.
                         rig.Boost(forward * glideSpeed + Vector3.up * 0.4f, glideSeconds);
                         Sfx.Play(Sfx.Tuck, beak, 0.5f, 0.6f); // a whoosh
-                        Hud.Show("GLIDE DASH!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        Hud.Show("GLIDE DASH!", null, UI.UiTheme.Blood, 0.5f, UI.UiTheme.Icon.Bird);
                         break;
                     case BirdKind.Shrike:
                         // A short stab forward; the next turtle you grab in the next few seconds is caught on the spot.
                         rig.Boost(forward * 10f + Vector3.up * 0.3f, 0.22f);
                         ImpaleUntil = Time.time + impaleSeconds;
                         Sfx.Play(Sfx.Crunch, beak, 0.5f, 1.4f);
-                        Hud.Show("IMPALE!", "grab a turtle now to catch it at once", UI.UiTheme.Coral, 1f, UI.UiTheme.Icon.Bird);
+                        Hud.Show("IMPALE!", "grab a turtle now to catch it at once", UI.UiTheme.Blood, 1f, UI.UiTheme.Icon.Bird);
                         break;
                     case BirdKind.Owl:
                         // Silent: no sound at all. You see every turtle's outline for a moment, through walls.
                         NightEyes.Show(nightEyesSeconds);
-                        Hud.Show("NIGHT EYES", null, UI.UiTheme.Aqua, 0.5f, UI.UiTheme.Icon.Bird);
+                        Hud.Show("NIGHT EYES", null, UI.UiTheme.Phosphor, 0.5f, UI.UiTheme.Icon.Bird);
                         break;
                     case BirdKind.Gull:
                         // A piercing screech: turtles close by can't move for a second.
                         Sfx.Play(Sfx.Screech, beak, 1f, Random.Range(1.3f, 1.45f));
                         StunAt(me.Position, stunRadius, stunSeconds);
-                        Hud.Show("STUN SCREECH!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        Hud.Show("STUN SCREECH!", null, UI.UiTheme.Blood, 0.5f, UI.UiTheme.Icon.Bird);
                         break;
                     default:
                         // Vulture: the balanced dive.
                         rig.Boost(forward * diveSpeed + Vector3.up * 0.8f, diveSeconds);
                         Sfx.Play(Sfx.Screech, beak, 1f, Random.Range(1.05f, 1.2f));
                         ScreechAt(me.Position, screechRadius, screechSlowSeconds);
-                        Hud.Show("DIVE!", null, UI.UiTheme.Coral, 0.5f, UI.UiTheme.Icon.Bird);
+                        Hud.Show("DIVE!", null, UI.UiTheme.Blood, 0.5f, UI.UiTheme.Icon.Bird);
                         break;
                 }
             }
@@ -175,7 +174,7 @@ namespace Extinction.Game
             if (Local == null || Local.rig == null || Local.rig.Role != Role.Turtle) return;
             Local.rig.Stun(seconds);
             Feedback.Caught();
-            Hud.Show("STUNNED!", null, UI.UiTheme.Coral, seconds);
+            Hud.Show("STUNNED!", null, UI.UiTheme.Blood, seconds);
         }
 
         /// <summary>The local bird's impale is active: the next grab catches at once.</summary>

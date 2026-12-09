@@ -241,36 +241,19 @@ namespace Extinction.EditorTools
             var escape = AddEscape(R("NestChamber"), new Vector3(0f, 0f, TunnelSeaZ - 6f), Vector3.forward, R("GreatCavern") + new Vector3(4f, 0f, 2f),
                 R("MushroomCavern"), 42f,
                 props => SignBoard(props, OnGround(3.5f, -21.5f), Quaternion.Euler(0f, 200f, 0f), "UP & OUT\nTO THE SEA"));
+            DarkTunnels(level); // the dark pass: roof (or storm), torches, lanterns, landmark, climbing and hiding (MapBuilder.Dark.cs)
             FinishMap(scene, level, Game.GameMap.Tunnels, purge, eggSteal, escape);
         }
 
-        /// <summary>The cave roof: a downward-facing height field over the cave area, with a collider.</summary>
+        /// <summary>The cave roof: a downward-facing height field over the cave area, with colliders (tiled).</summary>
         static void BuildCeiling(Transform level)
         {
-            const float x0 = -40f, x1 = 40f, z0 = -40f, z1 = CaveEdgeZ;
-            const int resX = 160, resZ = 156;
-            var v = new List<Vector3>();
-            var c = new List<Color>();
-            var uv = new List<Vector2>();
-            var t = new List<int>();
-            for (int iz = 0; iz <= resZ; iz++)
-            for (int ix = 0; ix <= resX; ix++)
+            // Layer 2 (Ignore Raycast): still solid to hands and bodies, but left out of the AI's navmesh (its back is inside the rock).
+            TiledGrid("Ceiling", level, -40f, 40f, -40f, CaveEdgeZ, 160, 156, TunnelsCeiling, (x, y, z) =>
             {
-                float x = Mathf.Lerp(x0, x1, ix / (float)resX), z = Mathf.Lerp(z0, z1, iz / (float)resZ);
-                v.Add(new Vector3(x, TunnelsCeiling(x, z), z));
                 float shade = 0.62f + 0.16f * Mathf.PerlinNoise(x * 0.4f, z * 0.4f);
-                c.Add(new Color(shade, shade * 0.88f, shade * 0.8f));
-                uv.Add(new Vector2(x, z));
-            }
-            int row = resX + 1;
-            for (int iz = 0; iz < resZ; iz++)
-            for (int ix = 0; ix < resX; ix++)
-            {
-                int a = iz * row + ix, b = a + 1, d = a + row, e = d + 1;
-                t.AddRange(new[] { a, b, d, b, e, d }); // wound the other way from the ground: faces down
-            }
-            var go = MeshObject("Ceiling", level, Save(MeshKit.Finish(v, t, c, uv), "Ceiling"), StyleKit.TunnelEarth, Vector3.zero, Quaternion.identity, true);
-            go.layer = 2; // Ignore Raycast: still solid, but left out of the AI's navmesh (its back is inside the rock)
+                return new Color(shade, shade * 0.88f, shade * 0.8f);
+            }, StyleKit.TunnelEarth, true, 2);
         }
 
         static void CaveLight(Transform parent, Vector3 at, Color color, float range, float intensity)

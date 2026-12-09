@@ -137,7 +137,7 @@ namespace Extinction.Game
             {
                 _lastShownSecond = left;
                 if (_header != null)
-                    _header.text = $"{GameSession.Title(mode)}\n<size=55%>pick a map  <color={UiTheme.Html(left <= 3 ? UiTheme.Coral : UiTheme.Sun)}>{left}</color></size>";
+                    _header.text = $"{GameSession.Title(mode)}\n<size=55%>pick a map  <color={UiTheme.Html(left <= 3 ? UiTheme.Blood : UiTheme.Ember)}>{left}</color></size>";
                 if (_headerJuice != null)
                 {
                     if (left <= 3) _headerJuice.Pop(0.12f);
@@ -178,9 +178,9 @@ namespace Extinction.Game
 
             // A banner over the boards, in the game's pixel style.
             float bannerWidth = Mathf.Max(1.3f, maps.Length * 0.58f + 0.1f);
-            UiTheme.Panel(_panel, "Banner", new Vector3(0f, 0.37f, 0.01f), new Vector2(bannerWidth, 0.24f), PanelStyle.Sea, 0.022f, 0);
-            _header = MakeText(_panel, "Header", "", new Vector3(0f, 0.37f, 0f), 0.9f, UiTheme.Cream);
-            UiTheme.Style(_header, TextKind.Title, UiTheme.Cream);
+            UiTheme.Panel(_panel, "Banner", new Vector3(0f, 0.37f, 0.01f), new Vector2(bannerWidth, 0.24f), PanelStyle.Dark, 0.022f, 0);
+            _header = MakeText(_panel, "Header", "", new Vector3(0f, 0.37f, 0f), 0.9f, UiTheme.Bone);
+            UiTheme.Style(_header, TextKind.Title, UiTheme.Bone);
             _headerJuice = _header.gameObject.AddComponent<UiJuice>();
 
             float spacing = 0.58f;
@@ -234,7 +234,7 @@ namespace Extinction.Game
             tmp.color = color;
             tmp.fontStyle = FontStyles.Bold;
             tmp.sortingOrder = 2;
-            UiTheme.Style(tmp, TextKind.Ink, color);
+            UiTheme.Style(tmp, TextKind.Label, color);
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.rectTransform.sizeDelta = new Vector2(2.4f, 0.5f);
@@ -283,15 +283,15 @@ namespace Extinction.Game
             board._holder.localPosition = localPos;
             board._holder.localRotation = localRot;
             var glow = UiTheme.Panel(board._holder, "Glow", new Vector3(0f, 0f, 0.012f), CardSize + new Vector2(0.06f, 0.06f), PanelStyle.Glow, 0.03f, -1);
-            board._card = UiTheme.Panel(board._holder, "Frame", new Vector3(0f, 0f, 0.008f), CardSize, PanelStyle.Sand, 0.022f, 0);
-            board._label = MapVote.MakeText(board._holder, "Label", "", new Vector3(0f, 0.035f, 0f), 0.42f, UiTheme.Ink);
+            board._card = UiTheme.Panel(board._holder, "Frame", new Vector3(0f, 0f, 0.008f), CardSize, PanelStyle.Card, 0.022f, 0);
+            board._label = MapVote.MakeText(board._holder, "Label", "", new Vector3(0f, 0.035f, 0f), 0.42f, UiTheme.Bone); // bone on the dark card
             board._label.rectTransform.sizeDelta = new Vector2(0.48f, 0.26f);
 
             // Tally badge in the bottom-right corner.
             var badgePos = new Vector3(CardSize.x * 0.5f - 0.06f, -CardSize.y * 0.5f + 0.055f, 0.004f);
-            board._badge = UiTheme.Panel(board._holder, "Badge", badgePos, new Vector2(0.1f, 0.08f), PanelStyle.Seaweed, 0.014f, 1);
-            board._count = MapVote.MakeText(board._holder, "Count", "0", badgePos + new Vector3(0f, 0f, -0.004f), 0.5f, UiTheme.Cream);
-            UiTheme.Style(board._count, TextKind.Body, UiTheme.Cream);
+            board._badge = UiTheme.Panel(board._holder, "Badge", badgePos, new Vector2(0.1f, 0.08f), PanelStyle.Good, 0.014f, 1);
+            board._count = MapVote.MakeText(board._holder, "Count", "0", badgePos + new Vector3(0f, 0f, -0.004f), 0.5f, UiTheme.Bone);
+            UiTheme.Style(board._count, TextKind.Body, UiTheme.Bone);
             board._count.rectTransform.sizeDelta = new Vector2(0.1f, 0.08f);
             board._count.sortingOrder = 3;
             board._countJuice = board._count.gameObject.AddComponent<UiJuice>();
@@ -320,16 +320,16 @@ namespace Extinction.Game
         internal void Refresh(int votes, bool mine)
         {
             if (_label == null) return;
-            string tick = mine ? $"<color={UiTheme.Html(UiTheme.SeaweedDark)}>YOUR VOTE</color>" : $"<color={UiTheme.Html(UiTheme.SandDark)}>poke to vote</color>";
+            string tick = mine ? $"<color={UiTheme.Html(UiTheme.Moss)}>YOUR VOTE</color>" : $"<color={UiTheme.Html(UiTheme.BoneDim)}>poke to vote</color>";
             _label.text = $"{GameSession.MapTitle(map)}\n<size=50%>{GameSession.MapBlurb(map)}</size>\n<size=55%>{tick}</size>";
             if (_count != null) _count.text = votes.ToString();
             if (votes != _lastVotes && _lastVotes >= 0 && _countJuice != null) _countJuice.Pop(0.6f);
             if (mine != _lastMine && _card != null)
             {
-                UiTheme.SetPanel(_card, CardSize, mine ? PanelStyle.Shell : PanelStyle.Sand, 0.022f);
+                UiTheme.SetPanel(_card, CardSize, mine ? PanelStyle.Lit : PanelStyle.Card, 0.022f);
                 if (mine && _juice != null) _juice.Pop(0.12f);
             }
-            if (_badge != null) UiTheme.SetPanel(_badge, new Vector2(votes >= 10 ? 0.13f : 0.1f, 0.08f), votes > 0 ? PanelStyle.Seaweed : PanelStyle.Sea, 0.014f);
+            if (_badge != null) UiTheme.SetPanel(_badge, new Vector2(votes >= 10 ? 0.13f : 0.1f, 0.08f), votes > 0 ? PanelStyle.Good : PanelStyle.Dark, 0.014f);
             _lastVotes = votes;
             _lastMine = mine;
         }
@@ -340,7 +340,7 @@ namespace Extinction.Game
             if (!won) _holder.gameObject.SetActive(false);
             else
             {
-                UiTheme.SetPanel(_card, CardSize, PanelStyle.Seaweed, 0.022f);
+                UiTheme.SetPanel(_card, CardSize, PanelStyle.Good, 0.022f);
                 if (_juice != null) _juice.Pop(0.35f);
             }
         }

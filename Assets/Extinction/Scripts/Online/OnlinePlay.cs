@@ -113,5 +113,17 @@ namespace Extinction.Online
         bool TryTakeThrow(out Vector3 velocity);
         /// <summary>I ripped a flipper (0 left, 1 right) off this remote turtle.</summary>
         void ReportRip(Participant target, int side);
+
+        // ---- severed parts (props that stay for the round) and eating them
+        /// <summary>
+        /// Spawns a severed part of <paramref name="victim"/> (the local player or a remote one) for everyone,
+        /// as a network object at <paramref name="at"/> flying at <paramref name="velocity"/>. Every machine
+        /// builds its mesh from its own copy of the victim (kind = PartKind, cut = where along the arm).
+        /// </summary>
+        void SpawnPart(Participant victim, int kind, float cut, Vector3 at, Vector3 velocity);
+        /// <summary>The participant for a client id (the local player for my own id), or null.</summary>
+        Participant ParticipantFor(int clientId);
+        /// <summary>I just ate a part (everyone sees my head chomp).</summary>
+        void ReportChomp();
     }
 }

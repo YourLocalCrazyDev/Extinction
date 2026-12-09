@@ -272,30 +272,55 @@ namespace Extinction.EditorTools
 
         static Mesh Save(Mesh mesh, string name) => MeshKit.Save(mesh, $"{_prefix}_{name}_{_meshCounter++:000}");
 
-        /// <summary>The walkable ground: a rectangular height grid with a collider.</summary>
+        /// <summary>
+        /// The walkable ground: a rectangular height grid with a collider, built in tiles (see <see cref="TiledGrid"/>).
+        /// </summary>
         static void Ground(Transform level, float x0, float x1, float z0, float z1, int resX, int resZ, Material mat, Func<float, float, float, Color> color)
         {
-            var v = new List<Vector3>();
-            var c = new List<Color>();
-            var uv = new List<Vector2>();
-            var t = new List<int>();
-            for (int iz = 0; iz <= resZ; iz++)
-            for (int ix = 0; ix <= resX; ix++)
+            TiledGrid("Ground", level, x0, x1, z0, z1, resX, resZ, _height, color, mat, false, 0);
+        }
+
+        /// <summary>
+        /// A height-field grid (ground, or a cave roof when <paramref name="faceDown"/>) split into tiles of about
+        /// 12 m with their own colliders. Tiles matter for the dark maps: on Quest each object gets only its 4
+        /// nearest lights, so one huge ground mesh would only ever be lit by 4 torches; tiles let every torch light
+        /// the ground round it (and get culled when out of view).
+        /// </summary>
+        static void TiledGrid(string name, Transform level, float x0, float x1, float z0, float z1, int resX, int resZ,
+            Func<float, float, float> height, Func<float, float, float, Color> color, Material mat, bool faceDown, int layer)
+        {
+            var group = Group(name, level, Vector3.zero);
+            float cell = Mathf.Max((x1 - x0) / resX, (z1 - z0) / resZ);
+            int tile = Mathf.Max(4, Mathf.RoundToInt(12f / Mathf.Max(cell, 0.01f))); // cells per tile side
+            for (int tz = 0; tz < resZ; tz += tile)
+            for (int tx = 0; tx < resX; tx += tile)
             {
-                float x = Mathf.Lerp(x0, x1, ix / (float)resX), z = Mathf.Lerp(z0, z1, iz / (float)resZ);
-                float y = _height(x, z);
-                v.Add(new Vector3(x, y, z));
-                c.Add(color(x, y, z));
-                uv.Add(new Vector2(x, z));
+                int nx = Mathf.Min(tile, resX - tx), nz = Mathf.Min(tile, resZ - tz);
+                var v = new List<Vector3>();
+                var c = new List<Color>();
+                var uv = new List<Vector2>();
+                var t = new List<int>();
+                for (int iz = 0; iz <= nz; iz++)
+                for (int ix = 0; ix <= nx; ix++)
+                {
+                    float x = Mathf.Lerp(x0, x1, (tx + ix) / (float)resX), z = Mathf.Lerp(z0, z1, (tz + iz) / (float)resZ);
+                    float y = height(x, z);
+                    v.Add(new Vector3(x, y, z));
+                    c.Add(color(x, y, z));
+                    uv.Add(new Vector2(x, z));
+                }
+                int row = nx + 1;
+                for (int iz = 0; iz < nz; iz++)
+                for (int ix = 0; ix < nx; ix++)
+                {
+                    int a = iz * row + ix, b = a + 1, d = a + row, e = d + 1;
+                    if (faceDown) t.AddRange(new[] { a, b, d, b, e, d }); // wound the other way: faces down
+                    else t.AddRange(new[] { a, d, b, b, d, e });
+                }
+                var go = MeshObject($"{name}_{tx / tile}_{tz / tile}", group, Save(MeshKit.Finish(v, t, c, uv), name), mat,
+                    Vector3.zero, Quaternion.identity, true, castShadows: !faceDown);
+                go.layer = layer;
             }
-            int row = resX + 1;
-            for (int iz = 0; iz < resZ; iz++)
-            for (int ix = 0; ix < resX; ix++)
-            {
-                int a = iz * row + ix, b = a + 1, d = a + row, e = d + 1;
-                t.AddRange(new[] { a, d, b, b, d, e });
-            }
-            MeshObject("Ground", level, Save(MeshKit.Finish(v, t, c, uv), "Ground"), mat, Vector3.zero, Quaternion.identity, true);
         }
 
         /// <summary>The sea: a flat water sheet (no collider: you wade in) and a line of foam along the shore.</summary>
@@ -695,7 +720,7 @@ namespace Extinction.EditorTools
                 var avatar = turtle.GetComponent<TurtleAvatar>();
                 var mode = Physics.simulationMode;
                 Physics.simulationMode = SimulationMode.Script;
-                var pieces = Dismember.Pop(avatar, turtle.transform.position + new Vector3(-1f, 0.5f, -1f));
+                Dismember.Pop(avatar, turtle.transform.position + new Vector3(-1f, 0.5f, -1f)); // offline: local severed parts
                 for (int i = 0; i < 14; i++) Physics.Simulate(0.02f);
                 foreach (var dust in Object.FindObjectsByType<DustBit>(FindObjectsSortMode.None))
                     dust.transform.position += dust.velocity * 0.25f;
@@ -705,7 +730,29 @@ namespace Extinction.EditorTools
                 ScreenshotTaker.Shot(ScreenshotTaker.ModelFolder, "turtle_caught_pieces_landed", ScreenshotTaker.Studio + new Vector3(1.8f, 1.6f, -2.6f),
                     ScreenshotTaker.Studio + new Vector3(0f, 0.2f, 0f), 50f, 1280, 720, ScreenshotTaker.Backdrop);
                 Physics.simulationMode = mode;
-                if (pieces != null) Object.DestroyImmediate(pieces);
+                foreach (var part in Object.FindObjectsByType<SeveredPart>(FindObjectsSortMode.None)) Object.DestroyImmediate(part.gameObject);
+                Object.DestroyImmediate(turtle);
+
+                // Precise dismemberment: the right arm cut mid-way, with the stump on the shoulder and the
+                // severed flipper lying beside it, both with flesh-and-bone cut faces.
+                turtle = Object.Instantiate(art.turtlePrefab);
+                ScreenshotTaker.Place(turtle);
+                avatar = turtle.GetComponent<TurtleAvatar>();
+                avatar.UpdateLimbs();
+                SeveredPart.CutLimb(avatar, 1, 0.5f, out var severed, out _, out var cutAt);
+                SeveredPart.MakeStump(avatar, 1, 0.5f);
+                ArmRip.HideArm(avatar, 1);
+                GameObject limb = null;
+                if (severed != null)
+                {
+                    var p = SeveredPart.Spawn(PartKind.RightLimbCut, severed, Vector3.zero);
+                    limb = p.gameObject;
+                    limb.transform.position += avatar.transform.right * 0.25f + Vector3.down * 0.05f;
+                    limb.transform.rotation = Quaternion.Euler(0f, 0f, 25f);
+                }
+                ScreenshotTaker.Shot(ScreenshotTaker.ModelFolder, "turtle_limb_cut_clean", cutAt + avatar.transform.right * 0.9f + avatar.transform.forward * 0.7f + Vector3.up * 0.35f,
+                    cutAt + avatar.transform.right * 0.12f, 40f, 1280, 720, ScreenshotTaker.Backdrop);
+                if (limb != null) Object.DestroyImmediate(limb);
                 foreach (var dust in Object.FindObjectsByType<DustBit>(FindObjectsSortMode.None)) Object.DestroyImmediate(dust.gameObject);
                 // And the ghost it turns into.
                 var ghost = GhostTurtle.Spawn(ScreenshotTaker.Studio + Vector3.up * 0.6f, Quaternion.Euler(0f, 200f, 0f), 2);

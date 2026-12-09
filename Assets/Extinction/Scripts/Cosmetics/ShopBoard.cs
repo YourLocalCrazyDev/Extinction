@@ -16,7 +16,7 @@ namespace Extinction.Cosmetics
 
         void Awake()
         {
-            if (label != null) UiTheme.Style(label, TextKind.Title, UiTheme.Cream);
+            if (label != null) UiTheme.Style(label, TextKind.Title, UiTheme.Bone);
         }
 
         void OnEnable()
@@ -46,7 +46,7 @@ namespace Extinction.Cosmetics
         void UpdateLabel()
         {
             if (label == null) return;
-            string green = UiTheme.Html(UiTheme.Seaweed), sun = UiTheme.Html(UiTheme.Sun);
+            string green = UiTheme.Html(UiTheme.Moss), sun = UiTheme.Html(UiTheme.Ember);
             string money = Seaweed.Infinite ? $"<color={green}>PC MODE: ALL FREE</color>" : $"SEAWEED <color={green}>{Seaweed.Balance}</color>";
             // Brand-new players have nothing yet: say how to earn it instead of how to buy.
             string how = !Seaweed.Infinite && Seaweed.Balance == 0 ? "play rounds to earn seaweed" : "poke an item to buy / wear it";

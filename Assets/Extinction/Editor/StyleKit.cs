@@ -42,6 +42,9 @@ namespace Extinction.EditorTools
         // Cosmetics (vertex coloured), the tunnels map and the map vote boards.
         public static Material Cosmetic, CosmeticShiny, TunnelEarth, LightShaft, SkyHole;
 
+        // The dark maps: torch flames, fossil bone landmarks, iron for lantern cages and wall spikes.
+        public static Material Flame, FossilBone, Iron;
+
         public static readonly (string name, Color color)[] ShellPalette =
         {
             ("Sand", new Color(0.62f, 0.53f, 0.40f)), // muted, dirty earth tones (gritty pass)
@@ -372,6 +375,11 @@ namespace Extinction.EditorTools
             MushroomStem = Toon("MushroomStem", null, new Color(0.95f, 0.92f, 0.85f), emission: new Color(0.12f, 0.22f, 0.28f));
             LanternGlow = Toon("LanternGlow", null, new Color(1f, 0.85f, 0.55f), emission: new Color(2.2f, 1.4f, 0.55f));
             Firefly = Toon("Firefly", null, new Color(1f, 0.95f, 0.6f), emission: new Color(2.5f, 2.1f, 0.7f));
+            // A hot orange flame (emissive, so it glows even where its light doesn't reach).
+            Flame = Toon("Flame", null, new Color(1f, 0.55f, 0.2f), emission: new Color(3.2f, 1.3f, 0.3f));
+            // Old yellowed bone for the giant fossil landmarks, and dark pitted iron.
+            FossilBone = Toon("FossilBone", _rockTex, new Color(0.78f, 0.72f, 0.6f), rim: 0.2f, mapping: Mapping.Object, density: 2f);
+            Iron = Toon("Iron", _rockTex, new Color(0.22f, 0.2f, 0.19f), gloss: 0.3f, density: 2f);
             Pebble = Toon("Pebble", null, Color.white, vertexColor: true, rim: 0.3f, gloss: 0.35f);
             Backdrop = Toon("Backdrop", null, new Color(0.93f, 0.90f, 0.86f), rim: 0f);
 

@@ -79,7 +79,7 @@ namespace Extinction.Game
             // The big clock on the map: pixel font, pulses in the last 10 seconds.
             if (bigTimer != null)
             {
-                UiTheme.Style(bigTimer, TextKind.Title, UiTheme.Cream);
+                UiTheme.Style(bigTimer, TextKind.Title, UiTheme.Bone);
                 _timerJuice = bigTimer.gameObject.AddComponent<UiJuice>();
             }
         }
@@ -115,7 +115,7 @@ namespace Extinction.Game
             State = RoundState.Countdown;
             for (int i = countdownSeconds; i > 0; i--)
             {
-                Hud.Show(i.ToString(), RoleLine(), UiTheme.Sun, 1.1f, UiTheme.Icon.Clock);
+                Hud.Show(i.ToString(), RoleLine(), UiTheme.Ember, 1.1f, UiTheme.Icon.Clock);
                 Sfx.Play(Sfx.Beep);
                 float t = Time.time + 1f;
                 while (Time.time < t)
@@ -124,7 +124,7 @@ namespace Extinction.Game
                     yield return null;
                 }
             }
-            Hud.Show("GO!", null, UiTheme.Seaweed, 1.2f);
+            Hud.Show("GO!", null, UiTheme.Moss, 1.2f);
             Sfx.Play(Sfx.Go);
 
             State = RoundState.Playing;
@@ -143,7 +143,7 @@ namespace Extinction.Game
                 if (bigTimer != null)
                 {
                     bigTimer.text = Clock(TimeLeft);
-                    bigTimer.color = urgent ? UiTheme.Coral : UiTheme.Cream;
+                    bigTimer.color = urgent ? UiTheme.Blood : UiTheme.Bone;
                     if (_timerJuice != null) _timerJuice.SetPulse(urgent, 9f, 0.1f);
                 }
                 winner = CheckWinner();
@@ -161,7 +161,7 @@ namespace Extinction.Game
             Seaweed.AwardRound(won, survived);
             GameSession.LastResult = winner == Role.Turtle ? "TURTLES WIN" : "BIRD WINS";
             Hud.Show(GameSession.LastResult, $"{(won ? "You won!" : "You lost.")}   +{_earnedThisRound} seaweed this round",
-                winner == Role.Turtle ? UiTheme.Seaweed : UiTheme.Coral, resultSeconds,
+                winner == Role.Turtle ? UiTheme.Moss : UiTheme.Blood, resultSeconds,
                 won ? UiTheme.Icon.Crown : UiTheme.Icon.Seaweed);
             Sfx.Play(won ? Sfx.Jingle : Sfx.Screech);
             float back = Time.time + resultSeconds;
@@ -173,6 +173,7 @@ namespace Extinction.Game
                 yield return null;
             }
             GameSession.RevotePending = revote;
+            SeveredPart.ClearAll(); // the round's severed parts go with it
             GameSession.ReturnToLobby();
         }
 
@@ -202,6 +203,7 @@ namespace Extinction.Game
 
             foreach (var go in _spawned) if (go != null) Destroy(go);
             _spawned.Clear();
+            SeveredPart.ClearAll(); // a fresh round starts clean
             Players.Clear();
             AiTurtles.Clear();
 
@@ -241,7 +243,7 @@ namespace Extinction.Game
             if (reveal)
             {
                 Hud.Show(_localRole == Role.Bird ? "You are the BIRD" : "You are a TURTLE", RoleHint(),
-                    _localRole == Role.Bird ? UiTheme.Coral : UiTheme.Seaweed, introSeconds + 0.5f,
+                    _localRole == Role.Bird ? UiTheme.Blood : UiTheme.Moss, introSeconds + 0.5f,
                     _localRole == Role.Bird ? UiTheme.Icon.Bird : UiTheme.Icon.Turtle);
                 Sfx.Play(_localRole == Role.Bird ? Sfx.Screech : Sfx.Pickup);
             }
@@ -347,7 +349,10 @@ namespace Extinction.Game
             Vector3 at = p.Position;
             var rot = p.avatar != null ? p.avatar.transform.rotation : Quaternion.identity;
             int shell = p.avatar != null ? p.avatar.shellVariant : 0;
-            Dismember.Pop(p.avatar, from);
+            // The parts stay as props for the round. Online, one machine makes them for everyone: the
+            // catcher's (or, with no catcher, e.g. stranded at the end of a wave, the victim's own).
+            bool makeParts = !OnlinePlay.InMatch || p.isAI || (catcher != null ? catcher.isLocal : p.isLocal);
+            Dismember.Pop(p.avatar, from, p, makeParts);
 
             if (p.isAI)
             {
@@ -365,14 +370,16 @@ namespace Extinction.Game
             {
                 Feedback.CatchMoment(true, at); // slow-mo, coral flash, crunch, big rumble
                 localRig.BecomeGhost();
-                Hud.Show("CAUGHT!", DesktopRig.PcModeActive ? "Spectating: fly with WASD, Space, Ctrl" : "Spectating: hold a trigger to fly", new Color(1f, 0.55f, 0.5f), 3f);
+                Hud.Show("CAUGHT!", DesktopRig.PcModeActive ? "Spectating: fly with WASD, Space, Ctrl" : "Spectating: hold a trigger to fly", UiTheme.Blood, 3f);
             }
             else if (catcher != null && catcher.isLocal)
             {
                 Feedback.CatchMoment(false, at);
                 int left = TurtlesLeft();
-                Hud.Show("GOT ONE!", left > 0 ? $"{p.displayName}  ·  {left} left" : p.displayName, UiTheme.Sun, 1.2f, UiTheme.Icon.Bird);
+                Hud.Show("GOT ONE!", left > 0 ? $"{p.displayName}  ·  {left} left" : p.displayName, UiTheme.Ember, 1.2f, UiTheme.Icon.Bird);
             }
+            if (catcher != null) Feedback.Bark(catcher, catcher.Position + Vector3.up * 1.8f, false); // the bird cackles
+            if (p.isLocal || (catcher != null && catcher.isLocal)) Feedback.Shake(0.05f, 0.3f);
             OnTurtleCaught(p);
         }
 
@@ -386,7 +393,7 @@ namespace Extinction.Game
             if (me.role == Role.Bird)
             {
                 var prey = NearestHuntable(me.Position);
-                return prey != null ? new ObjectiveInfo(prey.Position, "TURTLE", UiTheme.Sun) : (ObjectiveInfo?)null;
+                return prey != null ? new ObjectiveInfo(prey.Position, "TURTLE", UiTheme.Ember) : (ObjectiveInfo?)null;
             }
             return BirdWarning(me);
         }
@@ -396,7 +403,7 @@ namespace Extinction.Game
         {
             var bird = NearestBird(me.Position);
             if (bird == null || (bird.Position - me.Position).sqrMagnitude > within * within) return null;
-            return new ObjectiveInfo(bird.Position, "BIRD!", UiTheme.Coral);
+            return new ObjectiveInfo(bird.Position, "BIRD!", UiTheme.Blood);
         }
 
         bool OnClick(Ray ray)

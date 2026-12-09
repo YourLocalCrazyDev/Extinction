@@ -101,6 +101,7 @@ namespace Extinction.EditorTools
             BuildEggs(level);
             BuildCosmeticsStand(level, turtlePrefab);
             BuildFloorDetails(level);
+            MapBuilder.DarkLobby(level, (x, z) => Height(x, z)); // night in the nest: moonlight, night sky, a ring of torches
 
             var localAvatar = BuildPlayerRig(spawn, turtlePrefab);
             var terminal = Object.FindFirstObjectByType<ComputerTerminal>();

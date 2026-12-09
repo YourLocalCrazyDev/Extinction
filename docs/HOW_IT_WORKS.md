@@ -17,7 +17,11 @@ something looks you change its builder script and rebuild (menu **Extinction**).
 - **Blood is stylized and optional.** Chunky dark-red pixel bits and splats that fade (`Gore`), never
   realistic. The BLOOD key turns it off (dust puffs instead); anything new that bleeds must go through
   `Gore.Burst`/`Gore.Splat` so the switch works.
-- All code and art are original and generated from code.
+- **Dark, not cute.** Maps are lit by torches, lanterns and glowing mushrooms under cavern roofs (the
+  Beach is open, at stormy dusk). UI is near-black, charcoal, bone and dried blood; text is big, outlined
+  and at least 7:1 contrast (`UiTheme`).
+- All code and art are original and generated from code. Sounds are made in code or CC0 recordings
+  (credited in `docs/AUDIO_CREDITS.md`).
 
 ## Folders
 
@@ -54,10 +58,13 @@ it's on; "BOT MODE" shows on the HUD (`BotModeTag`) and on the lobby computer, a
 (`OnlinePlay.PcBlocked`, "BOT MODE: online is VR only"). Multiplayer is for VR. The `-onlinetest` flag
 lets a PC build go online anyway, for testing with two copies.
 Controls: mouse look, WASD, Shift to
-run, Space to jump (the bird glides if you hold it), left click to poke / catch / grab. B / T / R
-pick your next role (bird / turtle / random). E (or right mouse) is your special move; hold G to grab
-and carry someone, let go to throw; F rips a held flipper (bird). Being held, you can't get free.
-Backspace goes back to the lobby. Seaweed is infinite and every bird is unlocked in PC mode.
+run, Space to jump (the bird glides if you hold it). **Arms are the mouse buttons**: hold the left button
+to reach out with the left arm, the right button for the right arm. The arm reaches along the crosshair
+until the hand touches something; touching a turtle or a severed part grabs it, pulling away (look or walk
+away) rips a limb when you're the bird, letting go throws. The scroll wheel sets the reach; scroll a held
+part back to your mouth to eat it. A left click also pokes keys and buttons. There are no grab or rip keys.
+B / T / R pick your next role (bird / turtle / random). E is your special move. Being held, you can't
+get free. Backspace goes back to the lobby. Seaweed is infinite and every bird is unlocked in PC mode.
 
 ## The avatar (turtle and bird)
 
@@ -104,29 +111,44 @@ spectator ghost when caught. `Hud` shows the big messages and the status line in
 
 As the bird you catch a turtle by touching it with a wing-hand (VR) or clicking it within reach
 (PC); `CatchTarget` sits on each turtle. `GameModeManager.Catch` marks it caught, `Dismember.Pop`
-bursts it into its pieces (head, shell, body, arms; no legs) with blood (`Gore`) or dust and a pop, and an AI turtle comes back
-as a `GhostTurtle`. `Feedback.CatchMoment` adds the slow-motion beat, flash and crunch. Sounds are made in code by `Sfx` (no audio files).
+bursts it into its parts (head, shell, body, arms; no legs) with blood (`Gore`) or dust and a pop, and an AI turtle comes back
+as a `GhostTurtle`. The parts are `SeveredPart` props that stay for the round (see below). `Feedback.CatchMoment`
+adds the slow-motion beat, flash and crunch.
 
 ## Special moves, grabbing, ripping, birds
 
-- **Special move** (`PlayerAbility`, added to the rig by `PlayerRole`): one button, A/X in VR, E or
-  right mouse in PC mode. Turtle: tuck (protected 0.6 s, short roll). Bird: depends on the bird
+- **Special move** (`PlayerAbility`, added to the rig by `PlayerRole`): one button, A/X in VR, E in
+  PC mode. Turtle: tuck (protected 0.6 s, short roll). Bird: depends on the bird
   (`BirdKinds`: name, price, move, cooldown, rip strength, fast squeeze, silent). `AbilityBadge` (AbilityHud.cs)
   shows it bottom left with a cooldown bar; `NightEyes` draws the owl's markers on the HUD.
   Online, `NetPlayer.abilitySeq` tells everyone; the gull's screech stuns nearby players on their own
   machines (`PlayerRole.Stun`).
-- **Grab, carry, throw** (`PlayerGrab`): grip in VR (per hand), hold G in PC mode. Grab points are a
-  target's body and both flippers. AI targets are hung from your hand and thrown with `ThrownCreature`;
+- **Grab, carry, throw** (`PlayerGrab`): grab by touch. Hold grip (VR) or that arm's mouse button (PC,
+  `DesktopRig.ArmDeployed`) and the first turtle or severed part that hand touches is taken. Each hand holds
+  one thing. Touch is measured to the turtle's body (a 0.28 m ball) or to each arm as a segment from
+  shoulder to flipper. PC arms stop on whatever they reach (`PlayerGrab.GrabStopAlong`), so a reaching hand
+  lands on a turtle instead of passing through. AI targets are hung from your hand and thrown with `ThrownCreature`;
   no one can struggle free. A bird that holds on for `BirdSqueezeSeconds` (2.5 s; the shrike 1.5 s, or at
   once after its impale) catches the turtle. Players: the holder writes `grabTarget`/`grabHand` on their own
   `NetPlayer`; the held player's machine sees it (`IOnlineService.HeldBy`) and moves its own rig to the
   holder's synced hand (`PlayerRole.SetHeld`/`MoveBy`). Letting go bumps `throwSeq` with a capped
   velocity (9 m/s), which also clears the grab. Held players stay held until then or the round ends.
-- **Ripping flippers** (`ArmRip`): a bird holding a flipper that pulls its hand more than the bird's
-  `ripPull` away rips it off (F in PC mode). `ArmRip.Apply` throws the flipper (`Dismember.FlyOff`),
-  hides it, bleeds and, for the local player, takes that hand's movement away
-  (`ArmLocomotion.SetHandLost`). Both gone = caught. Online, the bird sends `ripSeq` to the victim, who
-  applies it and publishes `armsLost` so everyone hides the right flippers. A new round restores them.
+- **Precise dismemberment** (`ArmRip`, `SeveredPart`, `MeshSlicer`): a bird holding an arm or flipper
+  that pulls its hand more than the bird's `ripPull` away rips it off, cut exactly where it grabbed
+  (`SeveredPart.CutFraction`: 0 at the shoulder, 1 at the flipper). `MeshSlicer` bakes the arm and flipper
+  meshes into world space (so the stretched arm cuts where it looks), splits every triangle on the cut
+  plane and caps both cut faces with flesh and a bone-white core. The shoulder keeps a capped stump
+  (`MakeStump`, a child of the shoulder, removed by `RestoreArms`); the rest becomes a severed part.
+  Offline the limb stays in the bird's hand. The victim loses that hand's movement (`ArmLocomotion.SetHandLost`);
+  both gone = caught. Online, the bird sends `ripSeq` to the victim, who applies it and publishes `armsLost`.
+- **Severed parts** (`SeveredPart`): physics props that stay for the round (at most 16 per machine; the
+  oldest shrinks away). Anyone can pick one up, throw it, or hold it to their mouth for 0.3 s to eat it
+  (`Chomp`: the eater's head snaps shut three times, a wet crunch, a puff and a few drops). Cleared when a
+  round starts or ends. Online they are network objects (`NetPart`, prefab `Resources/ExtNetPart`): the
+  model only holds whose part it is, which part, and where it was cut; every machine builds the same
+  mesh from its own copy of that turtle, so no mesh data is sent. The holder owns its transform. Only one
+  machine spawns them (the ripper's, or the catcher's for a pop). `NetPlayer.chompSeq` shows other
+  players' chomps.
 - **Birds** are unlocked with seaweed (`BirdKinds.Buy`, saved in PlayerPrefs) on the lobby computer
   (BIRD cycles, ENTER buys a locked one). `PlayerRole.SetRole` re-skins your bird with `BirdLook`;
   `NetPlayer` syncs `birdKind` so others see the right bird.
@@ -143,7 +165,8 @@ to 240. In PC mode it's infinite and nothing is banked.
 `TurtleAI` and `BirdAI` (CreatureAI.cs) walk on a navmesh baked into each map by `MapBuilder`.
 Turtles flee the bird when it's within 7 m and otherwise go where the mode says (an egg, home, the
 sea) or wander; the bird chases the nearest catchable turtle, screeches when close and rests 3.5 s
-after a catch. `CreatureMotion` adds simple bobbing and arm swinging. Speeds are on the mode object
+after a catch. `CreatureMotion` adds simple bobbing and arm swinging; every avatar but your own breathes while idle
+(`TurtleAvatar.Breathe`). Speeds are on the mode object
 in each scene (`aiTurtleSpeed`, `aiBirdSpeed`).
 
 ## Maps
@@ -154,16 +177,39 @@ the ocean, spawn points, the mode object, the player rig and the navmesh. Textur
 in world space by the toon shader, so nothing gets stretched. Meshes are kept simple and
 combined where possible for Quest.
 
+**The dark pass** (`MapBuilder.Dark.cs`, run last on each map so it can see what's already there):
+- Jungle and Dunes are giant caverns under a lumpy roof (`CavernRoof`: at least 14 / 11 m above the ground
+  so trees fit, domed in the middle, meeting the ground at the edges). Tunnels was already underground.
+  The Beach (Escape the Island) stays open under a storm at dusk: a storm sky, a low red sun, rain that
+  follows your head, lightning and thunder (`StormFx`).
+- Light comes from torches on stakes (`Torch`, flickering via `Flicker`), lanterns hanging from the roof
+  on ropes (`Lantern`) and glowing mushroom clusters. The sun is a faint cold fill underground. Fog is
+  close and dark. Ground and roofs are built in ~12 m tiles (`TiledGrid`), because on Quest each object
+  gets only its 4 nearest lights.
+- Landmarks: a giant fossil ribcage (Jungle, Tunnels), a colossal fossil shell propped on rocks (Dunes:
+  climb on, hide under), a leaning lighthouse with a spiral of steps and a torch on top (Beach).
+- Verticality and hiding: climbable rock walls with holds and a torch-lit ledge on top, thick roots
+  hanging from the roof above the ledges to climb or swing on (the roof is solid too), rock hoods to
+  crouch under, tall fungus thickets, stalactites.
+- Props only go where there's room (`Free`: a sphere check against what's built), off the ravine and
+  out of the sea.
+- The lobby is the nest at night (`DarkLobby`): moonlight, a night sky, a ring of torches.
+
 ## UI look
 
 - **Font.** Shell Pixel, our own pixel font: `Tools/fonts/make_shell_pixel.py` draws every glyph as a
   little grid and writes `Resources/Fonts/ShellPixel.ttf` (run it again after changing a glyph). All caps;
   lowercase maps to the capitals. `UiTheme.Font` turns it into a TextMeshPro font at runtime, with the
   default font as fallback for anything it lacks.
-- **Theme** (`Scripts/UI/UiTheme.cs`): the palette; four text styles (Title, Body, Screen, Ink), one
-  shared material each; pixel-framed panels (sliced sprites drawn in code: Sand, Sea, Seaweed, Coral,
-  Shell, Glow); pixel icons (seaweed, egg, clock, crown, mic, mic off, turtle, bird, star).
-  When a scene loads, any text nobody styled gets the font (light text as Title, dark text as Ink).
+- **Theme** (`Scripts/UI/UiTheme.cs`): dark, not cute. Panels are near-black (Pitch), Charcoal, Soot, a
+  lighter charcoal for selected things, dried blood (danger) and dark moss (good). Text is Bone (main),
+  dim bone, Blood (warnings), Ember (highlights), Moss (good news) and Phosphor (the lobby computer).
+  Every text colour is at least 7:1 contrast against the panels it sits on (the ratios are in the code
+  comments), and all text has a thick pitch-black outline. Four text styles (Title, Body, Screen, Label),
+  one shared material each; pixel-framed panels (Card, Dark, Good, Danger, Lit, Glow); pixel icons.
+  **VR at 1.5 m:** `UiTheme.MinTextHeight` (about 1.1 degrees) and `ReadableSize(distance)` give the
+  smallest font size that reads at a distance; HUD text at 1.6 m is at least 0.27.
+  When a scene loads, any text nobody styled gets the font (dark text turns bone).
 - **Juice** (`Scripts/UI/UiJuice.cs`): `Press()` squash-bounce, `Pop()` springy grow, `SetPulse()`
   heartbeat, `SetHovered()` glow. `UiHover` lights up whatever the PC crosshair points at, or what a VR
   fingertip is within 5 cm of: one raycast and two small overlap checks per frame. Juice only runs while
@@ -202,7 +248,27 @@ combined where possible for Quest.
   "Special moves, grabbing, ripping, birds".
 - **Voice.** Normcore's RealtimeAvatarVoice, made 3D (louder close up, silent past about 22 m).
   Mute: computer MUTE key, or M in PC mode (remembered).
-- **Prefabs.** Built by Extinction > Build Network Prefabs (also part of Build Everything).
+- **Prefabs.** Built by Extinction > Build Network Prefabs (also part of Build Everything): ExtNetPlayer,
+  ExtNetRoom and ExtNetPart.
+
+## Sound
+
+- **Effects** (`Sfx`): each sound is a CC0 recording when one is in `Resources/Audio` (`thud`, `crunch`,
+  `chomp`, `pop`, `screech`, `horn`, `thunder`, `bark_turtle`, `bark_bird`...; several takes as `name_1`,
+  `name_2`, picked at random), otherwise a version made in code, so nothing is ever silent. World sounds
+  get a slight random pitch, logarithmic falloff (full volume within 1.5 m, gone by 35 m) and the scene's
+  reverb. Credits for recordings: `docs/AUDIO_CREDITS.md`.
+- **Places** (`AudioAmbience`, set up whenever a scene loads): the lobby and the Jungle, Dunes and Tunnels
+  caverns get a cave reverb zone over the whole level and a short echo on the listener; the open Beach is
+  dry. An ambient loop plays if `Audio/amb_cave` or `Audio/amb_storm` exists.
+- **Voices** (`Feedback.Bark`): turtles yelp when grabbed, thrown or ripped; the bird cackles when it
+  catches. At most one bark every 0.8 s per creature.
+
+## Game feel
+
+`Feedback`: haptics, the catch moment (slow motion and flash), `HitStop` (a few hundredths of a second
+nearly frozen on rips and chomps), `Shake` (PC only; in VR moving the camera makes people sick, so it's a
+rumble instead), barks, and a little dust where a hand slaps a surface.
 
 ## Building and checking
 

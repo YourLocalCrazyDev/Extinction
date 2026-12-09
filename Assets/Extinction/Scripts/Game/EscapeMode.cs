@@ -63,7 +63,7 @@ namespace Extinction.Game
                 }
             }
             foreach (var ai in AiTurtles) if (ai != null) { ai.Hold = true; ai.Goal = SeaPoint(ai.transform.position); }
-            Hud.Show($"WAVE {_wave} / {waves}", LocalRole == Role.Bird ? "Get ready..." : "Wait for the horn...", Color.white, holdSeconds);
+            Hud.Show($"WAVE {_wave} / {waves}", LocalRole == Role.Bird ? "Get ready..." : "Wait for the horn...", UI.UiTheme.Bone, holdSeconds);
         }
 
         Vector3 SeaPoint(Vector3 from)
@@ -100,7 +100,7 @@ namespace Extinction.Game
                     foreach (var p in Turtles()) if (!p.Caught) p.Safe = false;
                     foreach (var ai in AiTurtles) if (ai != null) ai.Hold = false;
                     Sfx.Play(Sfx.Horn, null, 1f);
-                    Hud.Show("RUN!", null, new Color(0.6f, 1f, 0.6f), 1.2f);
+                    Hud.Show("RUN!", null, UI.UiTheme.Moss, 1.2f);
                 }
                 return;
             }
@@ -114,7 +114,7 @@ namespace Extinction.Game
                     p.Safe = true;
                     if (p.isLocal)
                     {
-                        Hud.Show("SAFE!", "Wait for the others", new Color(0.55f, 0.85f, 1f), 1.5f);
+                        Hud.Show("SAFE!", "Wait for the others", UI.UiTheme.Phosphor, 1.5f);
                         Economy.Seaweed.Award(Economy.Seaweed.OceanReward, "reached the ocean");
                         Feedback.Score();
                     }
@@ -145,7 +145,7 @@ namespace Extinction.Game
         {
             if (me.role == Role.Bird) return base.Objective(me);
             if (_holding || me.Safe || waterLine == null) return null;
-            return new ObjectiveInfo(SeaPoint(me.Position), "OCEAN", UI.UiTheme.Aqua);
+            return new ObjectiveInfo(SeaPoint(me.Position), "OCEAN", UI.UiTheme.Phosphor);
         }
     }
 }

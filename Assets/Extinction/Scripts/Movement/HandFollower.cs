@@ -71,6 +71,7 @@ namespace Extinction.Movement
                 {
                     _nextThud = Time.time + 0.12f;
                     Game.Sfx.Play(Game.Sfx.Thud, point, 0.35f, Random.Range(0.85f, 1.15f));
+                    Game.Dismember.Puff(point + normal * 0.03f, 2); // a little dust off the surface
                 }
             }
         }

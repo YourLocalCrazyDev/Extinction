@@ -65,7 +65,7 @@ namespace Extinction.Lobby
             var glass = screen.transform.parent;
             var size = screen.rectTransform.sizeDelta + new Vector2(0.03f, 0.03f);
             var z = screen.transform.localPosition.z;
-            UiTheme.Panel(glass, "ScreenFrame", new Vector3(0f, 0f, z + 0.004f), size, PanelStyle.Sea, 0.022f, 1);
+            UiTheme.Panel(glass, "ScreenFrame", new Vector3(0f, 0f, z + 0.004f), size, PanelStyle.Dark, 0.022f, 1);
             var lines = new GameObject("Scanlines").AddComponent<SpriteRenderer>();
             lines.transform.SetParent(glass, false);
             lines.transform.localPosition = new Vector3(0f, 0f, z - 0.002f);
@@ -286,8 +286,8 @@ namespace Extinction.Lobby
             string shell = localTurtle != null ? localTurtle.ShellName.ToUpperInvariant() : "-";
             string roomMark = _field == Field.Room ? ">" : " ";
             string nameMark = _field == Field.Name ? ">" : " ";
-            string sun = UiTheme.Html(UiTheme.Sun), cream = UiTheme.Html(UiTheme.Cream), green = UiTheme.Html(UiTheme.Seaweed);
-            string sand = UiTheme.Html(UiTheme.Sand), coral = UiTheme.Html(UiTheme.Coral);
+            string sun = UiTheme.Html(UiTheme.Ember), cream = UiTheme.Html(UiTheme.Bone), green = UiTheme.Html(UiTheme.Moss);
+            string sand = UiTheme.Html(UiTheme.BoneDim), coral = UiTheme.Html(UiTheme.Blood);
             // PC (no headset) is BOT MODE: offline against a full match of bots.
             string botMode = Player.DesktopRig.PcModeActive ? "  <color=" + coral + ">BOT MODE</color>" : "";
             screen.text =

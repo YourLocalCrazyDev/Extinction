@@ -32,6 +32,55 @@ namespace Extinction.Game
             Rumble(XRNode.RightHand, amplitude, seconds);
         }
 
+        // ---- hit-stop, shake, barks
+
+        /// <summary>
+        /// Hit-stop: the game all but freezes for a few hundredths of a second, so a hit lands with weight
+        /// (rip, chomp, slam). Skipped while a catch moment is already slowing time.
+        /// </summary>
+        public static void HitStop(float seconds = 0.06f)
+        {
+            if (Time.timeScale < 0.99f) return;
+            if (_runner == null) _runner = new GameObject("CatchMoment").AddComponent<CatchMomentRunner>();
+            _runner.Freeze(seconds);
+        }
+
+        /// <summary>Screen shake strength still to play out (read by DesktopRig; PC only).</summary>
+        public static float ShakeAmount { get; private set; }
+        static float _shakeUntil, _shakeLength;
+
+        /// <summary>
+        /// Shakes the view in PC mode (<paramref name="amount"/> metres at the start, easing out). In VR the
+        /// camera is the player's head and moving it makes people sick, so VR gets a rumble instead.
+        /// </summary>
+        public static void Shake(float amount, float seconds)
+        {
+            if (!Player.DesktopRig.PcModeActive) { RumbleBoth(Mathf.Clamp01(amount * 10f), seconds * 0.5f); return; }
+            ShakeAmount = Mathf.Max(CurrentShake, amount);
+            _shakeLength = seconds;
+            _shakeUntil = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>The shake right now (eases to zero).</summary>
+        public static float CurrentShake => Time.unscaledTime >= _shakeUntil ? 0f
+            : ShakeAmount * Mathf.Clamp01((_shakeUntil - Time.unscaledTime) / Mathf.Max(0.01f, _shakeLength));
+
+        static readonly System.Collections.Generic.Dictionary<int, float> _barkAt = new System.Collections.Generic.Dictionary<int, float>();
+
+        /// <summary>
+        /// A voice bark from a creature: turtles yelp and grunt, the bird rasps and cackles. At most one every
+        /// 0.8 s per creature, so a scuffle doesn't turn into noise.
+        /// </summary>
+        public static void Bark(Participant who, Vector3 at, bool hurt)
+        {
+            if (who == null) return;
+            int id = who.GetInstanceID();
+            if (_barkAt.TryGetValue(id, out float next) && Time.time < next) return;
+            _barkAt[id] = Time.time + 0.8f;
+            if (who.role == Role.Bird) Sfx.Play(Sfx.BirdBark, at, 0.8f, Random.Range(0.85f, 1.1f));
+            else Sfx.Play(Sfx.TurtleBark, at, hurt ? 0.9f : 0.6f, hurt ? Random.Range(1.15f, 1.35f) : Random.Range(0.85f, 1.05f));
+        }
+
         // ---- the catch moment
 
         /// <summary>How slow time goes at the moment of a catch, and for how long (real seconds).</summary>
@@ -102,6 +151,21 @@ namespace Extinction.Game
                 _flash.transform.localScale = new Vector3(3f, 3f, 1f);
                 _flash.color = color;
                 _flash.enabled = true;
+            }
+
+            /// <summary>A hit-stop: time nearly stops, then snaps back (unscaled, so it can't get stuck).</summary>
+            public void Freeze(float seconds)
+            {
+                if (_running != null) return; // the catch moment is in charge of time
+                _running = StartCoroutine(FreezeRun(seconds));
+            }
+
+            IEnumerator FreezeRun(float seconds)
+            {
+                Time.timeScale = 0.02f;
+                yield return new WaitForSecondsRealtime(seconds);
+                Time.timeScale = 1f;
+                _running = null;
             }
 
             void OnDestroy() { Time.timeScale = 1f; } // never leave the game in slow motion (scene change mid-moment)

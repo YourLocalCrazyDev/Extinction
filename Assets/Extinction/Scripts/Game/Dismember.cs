@@ -1,139 +1,63 @@
-using System.Collections.Generic;
 using Extinction.Characters;
 using UnityEngine;
 
 namespace Extinction.Game
 {
     /// <summary>
-    /// When a turtle is caught it bursts into its parts (head, shell, body, arms; characters have no legs),
-    /// which bounce around as physics bits and shrink away after a few seconds.
-    /// With blood on (<see cref="Gore.Enabled"/>, the default) it sprays pixel blood, leaves splats and the
-    /// pieces drip as they fly; with blood off it's the old cartoon pop: a puff of pixel dust, no blood.
+    /// When a turtle is caught it bursts into its parts (head, shell, body, arms; characters have no legs).
+    /// The parts are <see cref="SeveredPart"/>s: physics props that stay for the rest of the round (capped),
+    /// that anyone can pick up, throw or eat. Online they are network objects, spawned by one machine only
+    /// (whoever made the catch) so nobody gets duplicates.
+    /// With blood on (<see cref="Gore.Enabled"/>, the default) it sprays pixel blood, leaves a splat and the
+    /// parts drip as they fly; with blood off it's a cartoon pop: a puff of pixel dust, no blood.
     /// </summary>
     public static class Dismember
     {
-        // Which renderers (by object name) make up each part.
-        static readonly (string part, string[] names)[] Parts =
+        /// <summary>
+        /// Pops the avatar apart and hides the original. <paramref name="spawnParts"/>: this machine makes
+        /// the severed parts (offline always; online only the catcher's machine, see GameModeManager.Catch).
+        /// </summary>
+        public static void Pop(TurtleAvatar avatar, Vector3 hitFrom, Participant victim = null, bool spawnParts = true)
         {
-            ("Head", new[] { "Head" }),
-            ("Shell", new[] { "Shell", "ShellUnderside" }),
-            ("Body", new[] { "Torso", "BellyPlate", "Tail" }),
-            ("LeftArm", new[] { "LeftArm", "LeftFlipper" }),
-            ("RightArm", new[] { "RightArm", "RightFlipper" }),
-        };
-
-        /// <summary>Pops the avatar apart and hides the original. Returns the parts root.</summary>
-        public static GameObject Pop(TurtleAvatar avatar, Vector3 hitFrom, float lifetime = 4f)
-        {
-            if (avatar == null) return null;
+            if (avatar == null) return;
             avatar.UpdateLimbs();
-            var root = new GameObject("PoppedTurtle");
             Vector3 centre = avatar.body != null ? avatar.body.position : avatar.transform.position;
 
-            var all = avatar.GetComponentsInChildren<MeshRenderer>(true);
-            foreach (var (part, names) in Parts)
+            if (spawnParts)
             {
-                var renderers = new List<MeshRenderer>();
-                foreach (var r in all)
-                    if (BelongsTo(r.transform, avatar.transform, names))
-                        renderers.Add(r);
-                if (renderers.Count == 0) continue;
-                MakePiece(root.transform, part, renderers, centre, hitFrom);
+                foreach (var kind in SeveredPart.PopKinds)
+                {
+                    var baked = SeveredPart.BakePart(avatar, kind, 0f);
+                    if (baked == null) continue;
+                    Vector3 v = BurstVelocity(baked.Bounds().center, centre, hitFrom);
+                    if (victim != null) SeveredPart.SpawnFrom(victim, kind, 0f, v);
+                    else
+                    {
+                        var part = SeveredPart.Spawn(kind, baked, v);
+                        if (part != null) part.Body.angularVelocity = Random.insideUnitSphere * 12f;
+                    }
+                }
             }
-
-            // Cosmetics worn on the body (scarves, sails...) fly off as their own piece.
-            var worn = new List<MeshRenderer>();
-            foreach (var r in all)
-                if (BelongsToPrefix(r.transform, avatar.transform, "Cosmetic_") && !BelongsTo(r.transform, avatar.transform, new[] { "Head" }))
-                    worn.Add(r);
-            if (worn.Count > 0) MakePiece(root.transform, "Cosmetic", worn, centre, hitFrom);
 
             if (Gore.Enabled)
             {
                 Gore.Burst(centre, centre - hitFrom, 18);
                 Gore.SplatAt(centre, 0.7f);
                 Puff(centre, 5); // a little dust still, so the hit reads from far away
-                foreach (Transform piece in root.transform) piece.gameObject.AddComponent<BloodTrail>();
             }
             else Puff(centre, 16);
             Sfx.Play(Sfx.Pop, centre, 1f, Random.Range(0.9f, 1.15f));
             avatar.gameObject.SetActive(false);
-            root.AddComponent<ShrinkAway>().delay = lifetime;
-            return root;
         }
 
-        /// <summary>
-        /// One limb (a ripped flipper and its arm) flies off as its own physics piece, dripping blood if
-        /// blood is on, and shrinks away after a few seconds. The original stays (the caller hides it).
-        /// </summary>
-        public static GameObject FlyOff(Transform limb, Transform arm, Vector3 hitFrom, float lifetime = 4f)
+        /// <summary>Each part flies outwards from the body, away from the hit, and up.</summary>
+        static Vector3 BurstVelocity(Vector3 partCentre, Vector3 centre, Vector3 hitFrom)
         {
-            if (limb == null) return null;
-            var renderers = new List<MeshRenderer>(limb.GetComponentsInChildren<MeshRenderer>());
-            if (arm != null) renderers.AddRange(arm.GetComponentsInChildren<MeshRenderer>());
-            renderers.RemoveAll(r => r == null || !r.enabled);
-            if (renderers.Count == 0) return null;
-            var root = new GameObject("RippedLimb");
-            MakePiece(root.transform, "Limb", renderers, limb.position, hitFrom);
-            foreach (Transform piece in root.transform)
-            {
-                if (Gore.Enabled) piece.gameObject.AddComponent<BloodTrail>().duration = 2f;
-                var rb = piece.GetComponent<Rigidbody>();
-                if (rb != null) rb.linearVelocity *= 0.7f;
-            }
-            root.AddComponent<ShrinkAway>().delay = lifetime;
-            return root;
-        }
-
-        static bool BelongsTo(Transform t, Transform stop, string[] names)
-        {
-            for (var p = t; p != null && p != stop; p = p.parent)
-                foreach (var n in names)
-                    if (p.name == n) return true;
-            return false;
-        }
-
-        static bool BelongsToPrefix(Transform t, Transform stop, string prefix)
-        {
-            for (var p = t; p != null && p != stop; p = p.parent)
-                if (p.name.StartsWith(prefix)) return true;
-            return false;
-        }
-
-        static void MakePiece(Transform parent, string name, List<MeshRenderer> renderers, Vector3 centre, Vector3 hitFrom)
-        {
-            var b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-
-            var piece = new GameObject(name);
-            piece.transform.SetParent(parent, false);
-            piece.transform.position = b.center;
-            piece.layer = 0;
-            foreach (var r in renderers)
-            {
-                var mf = r.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null) continue;
-                var copy = new GameObject(r.name);
-                copy.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
-                copy.transform.localScale = r.transform.lossyScale;
-                copy.transform.SetParent(piece.transform, true);
-                copy.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                copy.AddComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
-            }
-
-            var col = piece.AddComponent<BoxCollider>();
-            col.size = Vector3.Max(b.size * 0.8f, Vector3.one * 0.06f);
-            var rb = piece.AddComponent<Rigidbody>();
-            rb.mass = 0.3f;
-            rb.linearDamping = 0.2f;
-            rb.angularDamping = 0.3f;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            Vector3 away = (b.center - centre);
+            Vector3 away = partCentre - centre;
             Vector3 fromHit = centre - hitFrom;
             fromHit.y = 0f;
             Vector3 dir = (away.normalized * 1.2f + fromHit.normalized * 0.6f + Vector3.up * 1.4f).normalized;
-            rb.linearVelocity = dir * Random.Range(3f, 5.5f);
-            rb.angularVelocity = Random.insideUnitSphere * 12f;
+            return dir * Random.Range(3f, 5.5f);
         }
 
         /// <summary>A puff of little pixel cubes.</summary>

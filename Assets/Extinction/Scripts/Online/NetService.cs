@@ -28,6 +28,8 @@ namespace Extinction.Online
         public const int MaxPlayers = 15;
         public const string PlayerPrefab = "ExtNetPlayer";
         public const string RoomPrefab = "ExtNetRoom";
+        /// <summary>A severed body part lying around for the round (NetPart).</summary>
+        public const string PartPrefab = "ExtNetPart";
         const string MutedKey = "Extinction.Muted";
         const float VoteSeconds = 10f;
         const float LoadBuffer = 6f;
@@ -142,7 +144,7 @@ namespace Extinction.Online
             Leave();
             if (offlineMode.HasValue)
             {
-                Hud.Show("Couldn't go online", "Playing with AI turtles", new Color(1f, 0.85f, 0.6f), 2.5f);
+                Hud.Show("Couldn't go online", "Playing with AI turtles", UI.UiTheme.Ember, 2.5f);
                 GameSession.StartModeOffline(offlineMode.Value);
             }
         }
@@ -175,7 +177,7 @@ namespace Extinction.Online
             {
                 Leave();
                 _problem = null;
-                Hud.Show("Room full", $"{MaxPlayers} players max", new Color(1f, 0.6f, 0.5f), 2.5f);
+                Hud.Show("Room full", $"{MaxPlayers} players max", UI.UiTheme.Blood, 2.5f);
                 yield break;
             }
 
@@ -196,7 +198,7 @@ namespace Extinction.Online
             if (Room != null && (RoomPhase)Room.phase == RoomPhase.Match)
             {
                 _skipRound = Room.round;
-                Hud.Show("Match in progress", "You'll join the next round", Color.white, 3f);
+                Hud.Show("Match in progress", "You'll join the next round", UI.UiTheme.Bone, 3f);
             }
 
             if (_pendingMode.HasValue)
@@ -236,7 +238,7 @@ namespace Extinction.Online
             if (!InRoom)
             {
                 if (_connecting) return true;
-                Hud.Show("Finding players...", GameSession.Title(mode), Color.white, 3f);
+                Hud.Show("Finding players...", GameSession.Title(mode), UI.UiTheme.Bone, 3f);
                 ConnectQuick(mode);
                 return true;
             }
@@ -248,11 +250,11 @@ namespace Extinction.Online
         {
             var room = Room;
             var phase = room != null ? (RoomPhase)room.phase : RoomPhase.Lobby;
-            if (phase == RoomPhase.Vote) { Hud.Show("Vote going on", "Pick a map!", Color.white, 2f); return; }
-            if (phase != RoomPhase.Lobby) { Hud.Show("Match in progress", "You'll join the next round", Color.white, 2.5f); return; }
+            if (phase == RoomPhase.Vote) { Hud.Show("Vote going on", "Pick a map!", UI.UiTheme.Bone, 2f); return; }
+            if (phase != RoomPhase.Lobby) { Hud.Show("Match in progress", "You'll join the next round", UI.UiTheme.Bone, 2.5f); return; }
             if (IsHost && room != null) StartVote(mode);
             else if (_me != null) _me.RequestModeHole((int)mode);
-            Hud.Show(GameSession.Title(mode), "Starting for the whole room...", Color.white, 2f);
+            Hud.Show(GameSession.Title(mode), "Starting for the whole room...", UI.UiTheme.Bone, 2f);
         }
 
         void StartVote(GameMode mode)
@@ -300,7 +302,7 @@ namespace Extinction.Online
             if (DesktopRig.PcModeActive && Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame)
             {
                 Muted = !Muted;
-                Hud.Show(Muted ? "MIC MUTED" : "MIC ON", null, Color.white, 1f);
+                Hud.Show(Muted ? "MIC MUTED" : "MIC ON", null, UI.UiTheme.Bone, 1f);
             }
 
             var room = Room;
@@ -536,6 +538,48 @@ namespace Extinction.Online
             var t = FindRemote(target);
             if (_me != null && t != null) _me.SendRip(t.ClientId, side);
         }
+
+        // ------------------------------------------------------------------ severed parts and eating
+
+        /// <summary>The current room round (severed parts from another round are cleaned up).</summary>
+        public int CurrentRound => Room != null ? Room.round : -1;
+
+        /// <summary>Am I the room's host (lowest client id)?</summary>
+        public bool AmHost => IsHost;
+
+        public void SpawnPart(Participant victim, int kind, float cut, Vector3 at, Vector3 velocity)
+        {
+            if (!InRoom) return;
+            int victimId = victim != null && victim.isLocal ? LocalClientId
+                : NetPlayer.All.Where(n => n != null && n.Participant == victim).Select(n => n.ClientId).DefaultIfEmpty(-1).First();
+            if (victimId < 0) return;
+            // The view belongs to nobody, so anyone can pick the part up (take over its transform) or eat it
+            // (destroy it); it goes when the room empties.
+            var go = Realtime.Instantiate(PartPrefab, at, Quaternion.identity, new Realtime.InstantiateOptions
+            {
+                ownedByClient = false,
+                preventOwnershipTakeover = false,
+                destroyWhenOwnerLeaves = false,
+                destroyWhenLastClientLeaves = true,
+                useInstance = _realtime,
+            });
+            var part = go != null ? go.GetComponent<NetPart>() : null;
+            if (part != null) part.Init(victimId, kind, cut, CurrentRound, velocity);
+        }
+
+        public Participant ParticipantFor(int clientId)
+        {
+            if (clientId < 0) return null;
+            if (clientId == LocalClientId)
+            {
+                var manager = GameModeManager.Instance;
+                return manager != null ? manager.LocalPlayer : null;
+            }
+            var p = NetPlayer.All.FirstOrDefault(n => n != null && n.ClientId == clientId);
+            return p != null ? p.Participant : null;
+        }
+
+        public void ReportChomp() { if (_me != null) _me.SendChomp(); }
 
         public void MatchEnded()
         {

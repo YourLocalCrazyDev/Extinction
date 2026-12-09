@@ -36,11 +36,11 @@ namespace Extinction.Cosmetics
         {
             // The price tag as a little sand card with pixel text and a seaweed coin.
             if (priceTag == null) return;
-            UiTheme.Style(priceTag, TextKind.Ink);
+            UiTheme.Style(priceTag, TextKind.Label);
             priceTag.sortingOrder = 2;
             var size = priceTag.rectTransform.sizeDelta + new Vector2(0.04f, 0.03f);
             var glow = UiTheme.Panel(priceTag.transform, "TagGlow", new Vector3(0f, 0f, 0.008f), size + new Vector2(0.04f, 0.04f), PanelStyle.Glow, 0.02f, 0);
-            _tagCard = UiTheme.Panel(priceTag.transform, "TagCard", new Vector3(0f, 0f, 0.004f), size, PanelStyle.Sand, 0.012f, 1);
+            _tagCard = UiTheme.Panel(priceTag.transform, "TagCard", new Vector3(0f, 0f, 0.004f), size, PanelStyle.Card, 0.012f, 1);
             _seaweedIcon = UiTheme.IconObject(priceTag.transform, UiTheme.Icon.Seaweed, new Vector3(-size.x * 0.5f + 0.035f, -0.025f, -0.002f), 0.04f, 3);
             _juice = gameObject.AddComponent<UiJuice>();
             _juice.target = display != null ? display : transform;
@@ -118,10 +118,10 @@ namespace Extinction.Cosmetics
             if (item == null) { priceTag.text = "?"; return; }
             string state;
             bool price = false;
-            PanelStyle card = PanelStyle.Sand;
-            if (Time.time < _flashUntil && !string.IsNullOrEmpty(_flash)) { state = _flash.ToUpperInvariant(); card = PanelStyle.Coral; }
-            else if (CosmeticState.IsWearing(item.id)) { state = "WEARING"; card = PanelStyle.Seaweed; }
-            else if (CosmeticState.Owns(item.id)) { state = Seaweed.Infinite ? "FREE" : "OWNED"; card = PanelStyle.Shell; }
+            PanelStyle card = PanelStyle.Card;
+            if (Time.time < _flashUntil && !string.IsNullOrEmpty(_flash)) { state = _flash.ToUpperInvariant(); card = PanelStyle.Danger; }
+            else if (CosmeticState.IsWearing(item.id)) { state = "WEARING"; card = PanelStyle.Good; }
+            else if (CosmeticState.Owns(item.id)) { state = Seaweed.Infinite ? "FREE" : "OWNED"; card = PanelStyle.Lit; }
             else { state = $"  {item.price}"; price = true; }
             priceTag.text = $"{item.displayName}\n<size=80%>{state}</size>";
             if (_tagCard != null) UiTheme.SetPanel(_tagCard, _tagCard.size, card, 0.012f);

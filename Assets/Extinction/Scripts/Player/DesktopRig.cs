@@ -15,8 +15,12 @@ namespace Extinction.Player
     /// PC test mode, for playing without a headset. Turns on by itself when no VR headset is running,
     /// or when the game is started with -desktop (or from the editor menu Extinction > Play In PC Mode).
     /// Start with -vr to never use it.
-    /// Controls: mouse look, WASD walk, Shift run, Space jump, left click pokes whatever is under the
-    /// crosshair (keyboard keys, buttons), Esc frees the mouse (click to grab it again).
+    /// Controls: mouse look, WASD walk, Shift run, Space jump, Esc frees the mouse (click to grab it again).
+    /// <b>Arms:</b> hold the left mouse button to reach out with the left arm, the right button for the right
+    /// arm. The arm reaches along the crosshair until the hand touches something (a wall, a turtle, a
+    /// severed part); touching a turtle or a part grabs it (PlayerGrab), and pulling away (looking or
+    /// walking away) rips a limb when you're the bird. The scroll wheel sets how far the arms reach: scroll
+    /// back to pull a held part to your mouth and eat it. A left click also pokes keys and buttons.
     /// The XR rig is left in place and simply switched off, so VR still works when a headset is on.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -62,6 +66,31 @@ namespace Extinction.Player
 
         /// <summary>True once PC test mode has switched itself on in this game client.</summary>
         public static bool PcModeActive { get; private set; }
+
+        /// <summary>The active PC rig (PlayerGrab reads the arms from it), or null.</summary>
+        public static DesktopRig Active { get; private set; }
+
+        [Header("Arms (mouse buttons)")]
+        [Tooltip("Furthest a deployed arm reaches from the eyes (m).")]
+        public float armReachMax = 1.25f;
+        [Tooltip("Closest (m): pulled all the way in, the hand is at your mouth.")]
+        public float armReachMin = 0.16f;
+        [Tooltip("Reach when an arm is first deployed (m).")]
+        public float armReachDefault = 0.95f;
+
+        readonly bool[] _armHeld = new bool[2];
+        readonly float[] _armReach = new float[2];
+        readonly Vector3[] _handWorld = new Vector3[2];
+
+        /// <summary>Is that arm (0 left, 1 right) reaching out (its mouse button held)?</summary>
+        public bool ArmDeployed(int side) => IsActive && _armHeld[side];
+
+        /// <summary>Where that hand is right now (deployed or resting).</summary>
+        public Vector3 HandPosition(int side)
+        {
+            var h = side == 0 ? leftHand : rightHand;
+            return h != null ? h.transform.position : cameraTransform.position;
+        }
 
         Rigidbody _rb;
         float _yaw, _pitch;
@@ -146,6 +175,8 @@ namespace Extinction.Player
             _rb.useGravity = true;
             _rb.linearVelocity = Vector3.zero;
             PcModeActive = true;
+            Active = this;
+            _armReach[0] = _armReach[1] = armReachDefault;
             Economy.Seaweed.Infinite = true; // PC mode: infinite seaweed, everything unlocked
             LockCursor(true);
             Debug.Log("[Extinction] PC test mode: WASD move, Shift run, Space jump, mouse look, click to poke, Esc frees the mouse.");
@@ -181,6 +212,24 @@ namespace Extinction.Player
                 else Poke();
             }
 
+            // Arms: each mouse button deploys its arm (only with the mouse captured, so the click that
+            // captures it doesn't also reach). Releasing an arm resets its reach.
+            for (int side = 0; side < 2; side++)
+            {
+                bool held = locked && mouse != null && (side == 0 ? mouse.leftButton.isPressed : mouse.rightButton.isPressed);
+                if (!held) _armReach[side] = armReachDefault;
+                _armHeld[side] = held;
+            }
+            // Scroll wheel: reach further (up) or pull the deployed arms in (down) towards your mouth.
+            if (mouse != null && (_armHeld[0] || _armHeld[1]))
+            {
+                float scroll = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scroll) > 0.01f)
+                    for (int side = 0; side < 2; side++)
+                        if (_armHeld[side])
+                            _armReach[side] = Mathf.Clamp(_armReach[side] + Mathf.Sign(scroll) * 0.12f, armReachMin, armReachMax);
+            }
+
             if (locked && mouse != null)
             {
                 Vector2 d = mouse.delta.ReadValue() * mouseSensitivity;
@@ -205,6 +254,9 @@ namespace Extinction.Player
             }
 
             AnimateHands();
+            // Screen shake (Feedback.Shake; PC only, VR gets rumble instead).
+            float shake = Game.Feedback.CurrentShake;
+            cameraTransform.localPosition = new Vector3(0f, eyeHeight, 0f) + (shake > 0f ? UnityEngine.Random.insideUnitSphere * shake : Vector3.zero);
         }
 
         /// <summary>Re-applies the eye height (after switching between turtle and bird).</summary>
@@ -338,13 +390,44 @@ namespace Extinction.Player
             if (_grounded) _bob += Time.deltaTime * speed * 4f;
             float swing = Mathf.Sin(_bob) * Mathf.Min(speed, 3f) * 0.02f;
             _poke = Mathf.MoveTowards(_poke, 0f, Time.deltaTime / 0.25f);
-            float reach = Mathf.Sin(_poke * Mathf.PI);
 
-            if (leftHand != null)
-                leftHand.transform.localPosition = LeftRest + new Vector3(0f, swing, -swing);
-            if (rightHand != null)
-                rightHand.transform.localPosition = Vector3.Lerp(RightRest + new Vector3(0f, -swing, swing),
-                    new Vector3(0.05f, -0.12f, 0.62f), reach);
+            for (int side = 0; side < 2; side++)
+            {
+                var hand = side == 0 ? leftHand : rightHand;
+                if (hand == null) continue;
+                Vector3 rest = (side == 0 ? LeftRest : RightRest) + new Vector3(0f, side == 0 ? swing : -swing, side == 0 ? -swing : swing);
+                Vector3 target = _armHeld[side] ? ArmTarget(side) : cameraTransform.TransformPoint(rest);
+                // Snappy but not instant, so swings read as motion (and give PlayerGrab a throw speed).
+                float k = 1f - Mathf.Exp(-(_armHeld[side] ? 22f : 14f) * Time.deltaTime);
+                _handWorld[side] = _handWorld[side] == Vector3.zero ? target : Vector3.Lerp(_handWorld[side], target, k);
+                hand.transform.position = _handWorld[side];
+                Quaternion restRot = cameraTransform.rotation * Quaternion.Euler(20f, side == 0 ? 12f : -12f, 0f);
+                Quaternion reachRot = cameraTransform.rotation * Quaternion.Euler(-10f, side == 0 ? 6f : -6f, side == 0 ? 20f : -20f);
+                hand.transform.rotation = Quaternion.Slerp(hand.transform.rotation, _armHeld[side] ? reachRot : restRot, k);
+            }
+        }
+
+        /// <summary>
+        /// Where a deployed arm's hand goes: along the crosshair, up to its reach, stopping just short of the
+        /// first solid thing or grabbable turtle/part it meets. The two hands sit a little apart.
+        /// </summary>
+        Vector3 ArmTarget(int side)
+        {
+            var ray = new Ray(cameraTransform.position, cameraTransform.forward);
+            float reach = _armReach[side];
+            float dist = reach;
+            var hits = Physics.RaycastAll(ray, reach + 0.05f, ~(1 << gameObject.layer), QueryTriggerInteraction.Ignore);
+            foreach (var hit in hits)
+            {
+                if (hit.collider.attachedRigidbody != null && hit.collider.attachedRigidbody.GetComponent<Game.SeveredPart>() != null) continue; // parts: handled below
+                if (hit.collider.transform.IsChildOf(transform)) continue;
+                dist = Mathf.Min(dist, Mathf.Max(0.1f, hit.distance - 0.05f));
+            }
+            float? stop = Game.PlayerGrab.GrabStopAlong(ray, reach);
+            if (stop.HasValue) dist = Mathf.Min(dist, stop.Value);
+            // Side by side, a little below the eyes; pulled in close, both hands come to the mouth.
+            float apart = Mathf.Lerp(0.015f, 0.07f, Mathf.InverseLerp(armReachMin, 0.6f, dist));
+            return ray.GetPoint(dist) + cameraTransform.right * (side == 0 ? -apart : apart) - cameraTransform.up * Mathf.Lerp(0.07f, 0.03f, dist);
         }
 
         void OnGUI()
@@ -358,7 +441,7 @@ namespace Extinction.Player
             GUI.DrawTexture(new Rect(cx - 2f, cy - 2f, 4f, 4f), Texture2D.whiteTexture);
             GUI.color = new Color(1f, 1f, 1f, 0.85f);
             GUI.Label(new Rect(12f, 10f, 1300f, 22f),
-                "PC TEST MODE   WASD move · Shift run · Space jump · Mouse look · Click poke · E / right click: ability · hold G: grab, release to throw · F: rip held flipper (bird) · Esc free mouse");
+                "PC · BOT MODE   WASD move · Shift run · Space jump · Mouse look · Hold left / right mouse: reach with that arm (touch to grab, pull away to rip, let go to throw) · Scroll: reach in/out (to your mouth to eat) · E: ability · Esc free mouse");
             GUI.Label(new Rect(12f, 30f, 900f, 22f),
                 $"Next role: {Game.GameSession.ForcedRoleLabel}  (B bird · T turtle · R random)   Seaweed: {Economy.Seaweed.Label}" +
                 (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != Game.GameSession.LobbyScene ? "   Backspace: back to lobby" : ""));
@@ -368,6 +451,7 @@ namespace Extinction.Player
         void OnDisable()
         {
             if (IsActive) LockCursor(false);
+            if (Active == this) Active = null;
         }
     }
 }

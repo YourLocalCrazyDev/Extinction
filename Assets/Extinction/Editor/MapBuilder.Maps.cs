@@ -163,6 +163,7 @@ namespace Extinction.EditorTools
                     HomeRing(home, JungleHome, 2.6f, new Vector3(1.8f, 0f, 2.8f), 200f);
                 },
                 new Vector3(2f, 0f, -4.5f), new Vector3(-1f, 0f, 9.5f), Vector3.zero);
+            DarkJungle(level); // the dark pass: roof (or storm), torches, lanterns, landmark, climbing and hiding (MapBuilder.Dark.cs)
             FinishMap(scene, level, Game.GameMap.Jungle, purge, eggSteal);
         }
 
@@ -274,6 +275,7 @@ namespace Extinction.EditorTools
                 },
                 DuneBurrow + new Vector3(0f, 0f, 3.6f), DuneNests[1] + new Vector3(0f, 0f, -4f), new Vector3(0f, 0f, 2f));
             var purge = AddPurge(DuneBurrow + new Vector3(0f, 0f, 3.6f), Vector3.forward, new Vector3(1f, 0f, 9f), new Vector3(0f, 0f, 0f));
+            DarkDunes(level); // the dark pass: roof (or storm), torches, lanterns, landmark, climbing and hiding (MapBuilder.Dark.cs)
             FinishMap(scene, level, Game.GameMap.Dunes, eggSteal, purge);
         }
 
@@ -380,6 +382,7 @@ namespace Extinction.EditorTools
             var escape = AddEscape(Vector3.zero, new Vector3(0f, 0f, BeachWaterZ), Vector3.forward, new Vector3(0f, 0f, 29f), new Vector3(0f, 0f, 28f), 30f,
                 props => SignBoard(props, OnGround(-3.2f, 5.2f), Quaternion.Euler(0f, -12f, 0f), "TO THE\nSEA  ^"));
             var purge = AddPurge(Vector3.zero, Vector3.forward, new Vector3(0f, 0f, 39f), new Vector3(0f, 0f, 22f));
+            DarkBeach(level); // the dark pass: roof (or storm), torches, lanterns, landmark, climbing and hiding (MapBuilder.Dark.cs)
             FinishMap(scene, level, Game.GameMap.Beach, escape, purge);
         }
     }

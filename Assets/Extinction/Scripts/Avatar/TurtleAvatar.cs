@@ -84,6 +84,22 @@ namespace Extinction.Characters
             FollowHand(leftFlipper, leftHandTarget, leftHandRotation);
             FollowHand(rightFlipper, rightHandTarget, rightHandRotation);
             UpdateLimbs();
+            Breathe();
+        }
+
+        Vector3 _bodyScale;
+        float _breathPhase = -1f;
+
+        /// <summary>
+        /// Idle life for everyone but yourself (AI, other players, display turtles): the body slowly swells
+        /// and settles, about one breath every 3 seconds, each creature out of step with the others.
+        /// </summary>
+        void Breathe()
+        {
+            if (isLocal || body == null) return;
+            if (_breathPhase < 0f) { _bodyScale = body.localScale; _breathPhase = Random.value * 10f; }
+            float b = Mathf.Sin((Time.time + _breathPhase) * 2.1f) * 0.022f;
+            body.localScale = new Vector3(_bodyScale.x * (1f + b * 0.6f), _bodyScale.y * (1f + b), _bodyScale.z * (1f + b * 0.6f));
         }
 
         static void FollowHand(Transform flipper, Transform target, Transform rotationSource)

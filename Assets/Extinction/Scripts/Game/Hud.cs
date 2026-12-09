@@ -46,7 +46,7 @@ namespace Extinction.Game
             _bannerRoot = new GameObject("Banner").transform;
             _bannerRoot.SetParent(transform, false);
             _bannerRoot.localPosition = new Vector3(0f, 0.04f, Distance);
-            _banner = UiTheme.Panel(_bannerRoot, "Frame", new Vector3(0f, 0f, 0.01f), new Vector2(1.6f, 0.5f), PanelStyle.Sea, 0.035f, 98);
+            _banner = UiTheme.Panel(_bannerRoot, "Frame", new Vector3(0f, 0f, 0.01f), new Vector2(1.6f, 0.5f), PanelStyle.Dark, 0.035f, 98);
             _big = Text(_bannerRoot, "Big", new Vector3(0f, 0.07f, 0f), 1.0f, TextKind.Title);
             _sub = Text(_bannerRoot, "Sub", new Vector3(0f, -0.12f, 0f), 0.38f, TextKind.Body);
             _icon = UiTheme.IconObject(_bannerRoot, UiTheme.Icon.Star, new Vector3(-0.7f, 0.02f, 0f), 0.2f, 101);
@@ -54,7 +54,7 @@ namespace Extinction.Game
             _bannerRoot.gameObject.SetActive(false);
 
             // Status bar at the top.
-            _statusBar = UiTheme.Panel(transform, "StatusBar", new Vector3(0f, 0.52f, Distance + 0.01f), new Vector2(1.2f, 0.13f), PanelStyle.Sea, 0.022f, 98);
+            _statusBar = UiTheme.Panel(transform, "StatusBar", new Vector3(0f, 0.52f, Distance + 0.01f), new Vector2(1.2f, 0.13f), PanelStyle.Dark, 0.022f, 98);
             _status = Text(transform, "Status", new Vector3(0f, 0.52f, Distance), 0.28f, TextKind.Body);
             _statusJuice = _status.gameObject.AddComponent<UiJuice>();
             _statusBar.enabled = false;
@@ -63,9 +63,9 @@ namespace Extinction.Game
             _coinRoot = new GameObject("SeaweedCounter").transform;
             _coinRoot.SetParent(transform, false);
             _coinRoot.localPosition = new Vector3(CounterX, CounterY, Distance);
-            _coinCard = UiTheme.Panel(_coinRoot, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.3f, 0.11f), PanelStyle.Sand, 0.02f, 98);
+            _coinCard = UiTheme.Panel(_coinRoot, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.3f, 0.11f), PanelStyle.Card, 0.02f, 98);
             UiTheme.IconObject(_coinRoot, UiTheme.Icon.Seaweed, new Vector3(-0.1f, 0f, 0f), 0.075f, 101);
-            _coinText = Text(_coinRoot, "Balance", new Vector3(0.035f, 0f, 0f), 0.3f, TextKind.Ink);
+            _coinText = Text(_coinRoot, "Balance", new Vector3(0.035f, 0f, 0f), 0.3f, TextKind.Label);
             _coinText.rectTransform.sizeDelta = new Vector2(0.24f, 0.1f);
             _coinJuice = _coinRoot.gameObject.AddComponent<UiJuice>();
             RefreshCounter();
@@ -104,7 +104,7 @@ namespace Extinction.Game
             _coinText.ForceMeshUpdate();
             // Grow the card for bigger numbers; the icon stays at the left edge.
             float w = Mathf.Max(0.3f, _coinText.preferredWidth + 0.17f);
-            UiTheme.SetPanel(_coinCard, new Vector2(w, 0.11f), PanelStyle.Sand, 0.02f);
+            UiTheme.SetPanel(_coinCard, new Vector2(w, 0.11f), PanelStyle.Card, 0.02f);
         }
 
         /// <summary>One "+N seaweed" popup: a seaweed-green pixel card under the counter that rises and fades.</summary>
@@ -113,20 +113,20 @@ namespace Extinction.Game
             var root = new GameObject("SeaweedPopup").transform;
             root.SetParent(transform, false);
             root.localPosition = new Vector3(CounterX, CounterY - 0.13f, Distance - 0.02f);
-            var card = UiTheme.Panel(root, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.46f, 0.15f), PanelStyle.Seaweed, 0.02f, 102);
+            var card = UiTheme.Panel(root, "Card", new Vector3(0f, 0f, 0.01f), new Vector2(0.46f, 0.15f), PanelStyle.Good, 0.02f, 102);
             var icon = UiTheme.IconObject(root, UiTheme.Icon.Seaweed, new Vector3(-0.17f, 0f, 0f), 0.08f, 104);
             var big = Text(root, "Amount", new Vector3(0.04f, 0.025f, 0f), 0.34f, TextKind.Title);
             big.text = $"+{amount} SEAWEED";
             big.rectTransform.sizeDelta = new Vector2(0.4f, 0.08f);
             big.sortingOrder = 105;
-            var sub = Text(root, "Reason", new Vector3(0.04f, -0.04f, 0f), 0.2f, TextKind.Body);
+            var sub = Text(root, "Reason", new Vector3(0.04f, -0.045f, 0f), 0.27f, TextKind.Body); // >= UiTheme.ReadableSize(1.6 m)
             sub.text = reason ?? "";
             sub.rectTransform.sizeDelta = new Vector2(0.4f, 0.05f);
             sub.sortingOrder = 105;
             big.ForceMeshUpdate();
             sub.ForceMeshUpdate();
             float w = Mathf.Max(0.46f, Mathf.Max(big.preferredWidth, sub.preferredWidth) + 0.16f);
-            UiTheme.SetPanel(card, new Vector2(w, 0.15f), PanelStyle.Seaweed, 0.02f);
+            UiTheme.SetPanel(card, new Vector2(w, 0.15f), PanelStyle.Good, 0.02f);
             icon.transform.localPosition = new Vector3(-w * 0.5f + 0.065f, 0f, 0f);
             root.gameObject.AddComponent<UiJuice>().Pop(0.4f);
             root.gameObject.AddComponent<HudPopup>().Init(PopupLife, card, icon, big, sub);
@@ -149,7 +149,7 @@ namespace Extinction.Game
             if (h == null) return;
             h._bannerRoot.gameObject.SetActive(true);
             h._big.text = big;
-            h._big.color = color ?? UiTheme.Cream;
+            h._big.color = color ?? UiTheme.Bone;
             bool hasSub = !string.IsNullOrEmpty(sub);
             h._sub.gameObject.SetActive(hasSub);
             h._sub.text = sub ?? "";
@@ -164,7 +164,7 @@ namespace Extinction.Game
             float height = hasSub ? 0.5f : 0.34f;
             h._big.transform.localPosition = new Vector3(showIcon ? 0.1f : 0f, hasSub ? 0.07f : 0f, 0f);
             h._sub.transform.localPosition = new Vector3(showIcon ? 0.1f : 0f, -0.12f, 0f);
-            UiTheme.SetPanel(h._banner, new Vector2(width, height), PanelStyle.Sea, 0.035f);
+            UiTheme.SetPanel(h._banner, new Vector2(width, height), PanelStyle.Dark, 0.035f);
             h._icon.gameObject.SetActive(showIcon);
             if (showIcon)
             {
@@ -187,7 +187,7 @@ namespace Extinction.Game
             {
                 h._status.ForceMeshUpdate();
                 UiTheme.SetPanel(h._statusBar, new Vector2(Mathf.Clamp(h._status.preferredWidth + 0.16f, 0.3f, 2.6f), 0.13f),
-                    h._urgent ? PanelStyle.Coral : PanelStyle.Sea, 0.022f);
+                    h._urgent ? PanelStyle.Danger : PanelStyle.Dark, 0.022f);
             }
         }
 
@@ -199,7 +199,7 @@ namespace Extinction.Game
             h._urgent = on;
             h._statusJuice.SetPulse(on, 9f, 0.12f);
             if (h._statusBar.enabled)
-                UiTheme.SetPanel(h._statusBar, h._statusBar.size, on ? PanelStyle.Coral : PanelStyle.Sea, 0.022f);
+                UiTheme.SetPanel(h._statusBar, h._statusBar.size, on ? PanelStyle.Danger : PanelStyle.Dark, 0.022f);
             if (on) Sfx.Play(Sfx.Beep, null, 0.4f, 1.6f);
         }
 

@@ -40,6 +40,7 @@ namespace Extinction.Online
         [RealtimeProperty(24, true, true)] int _ripSeq;       // bumps on every rip
         [RealtimeProperty(25, true, true)] int _armsLost;     // my own ripped flippers (bits), so late joiners see them
         [RealtimeProperty(26, true, true)] int _birdKind;     // which bird I fly as (BirdKind)
+        [RealtimeProperty(27, true, true)] int _chompSeq;     // bumps every time I eat a severed part
     }
 
     /// <summary>
@@ -121,6 +122,7 @@ namespace Extinction.Online
                 previous.carryEggDidChange -= CarryChanged;
                 previous.abilitySeqDidChange -= AbilityChanged;
                 previous.ripSeqDidChange -= RipChanged;
+                previous.chompSeqDidChange -= ChompChanged;
             }
             if (current == null) return;
             if (current.isFreshModel)
@@ -140,6 +142,7 @@ namespace Extinction.Online
             current.carryEggDidChange += CarryChanged;
             current.abilitySeqDidChange += AbilityChanged;
             current.ripSeqDidChange += RipChanged;
+            current.chompSeqDidChange += ChompChanged;
         }
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -278,6 +281,20 @@ namespace Extinction.Online
             if (model != null && IsMine) model.abilitySeq = model.abilitySeq + 1;
         }
 
+        /// <summary>I ate a severed part (others see my head chomp).</summary>
+        public void SendChomp()
+        {
+            if (model != null && IsMine) model.chompSeq = model.chompSeq + 1;
+        }
+
+        /// <summary>Someone else ate a part: their head chomps, with the sound and a puff at their mouth.</summary>
+        void ChompChanged(NetPlayerModel m, int seq)
+        {
+            if (IsMine || seq <= 0 || Participant == null) return;
+            Vector3 mouth = head != null ? head.position + head.forward * 0.12f - head.up * 0.06f : Participant.Position + Vector3.up;
+            Chomp.Play(Participant.avatar, mouth, false);
+        }
+
         /// <summary>I'm holding that player (by client id) with that hand; -1 = holding nobody.</summary>
         public void SendGrab(int targetClientId, int hand)
         {
@@ -343,7 +360,7 @@ namespace Extinction.Online
                     _tagText = label;
                     _tag.text = label;
                     _tag.ForceMeshUpdate();
-                    UI.UiTheme.SetPanel(_tagPanel, new Vector2(_tag.preferredWidth + 0.08f, 0.13f), UI.PanelStyle.Sea, 0.018f);
+                    UI.UiTheme.SetPanel(_tagPanel, new Vector2(_tag.preferredWidth + 0.08f, 0.13f), UI.PanelStyle.Dark, 0.018f);
                 }
             }
             if (_mic != null)
@@ -367,7 +384,9 @@ namespace Extinction.Online
                     Participant.ArmsLost = model.armsLost;
                     if (_turtle != null)
                     {
-                        ArmRip.RestoreArms(_turtle);
+                        // A new round (nothing lost) gives the flippers back and clears the stumps; otherwise
+                        // just hide what's lost (the stump comes from the severed part's NetPart, with the exact cut).
+                        if (model.armsLost == 0) ArmRip.RestoreArms(_turtle);
                         for (int side = 0; side < 2; side++)
                             if ((model.armsLost & (1 << side)) != 0) ArmRip.HideArm(_turtle, side);
                     }
@@ -427,7 +446,7 @@ namespace Extinction.Online
                 // Name tag: pixel text on a small sea-blue frame, a mic icon that lights up while they talk.
                 _tagRoot = new GameObject("NameTag").transform;
                 _tagRoot.SetParent(transform, false);
-                _tagPanel = UI.UiTheme.Panel(_tagRoot, "Frame", new Vector3(0f, 0f, 0.005f), new Vector2(0.5f, 0.13f), UI.PanelStyle.Sea, 0.018f, 0);
+                _tagPanel = UI.UiTheme.Panel(_tagRoot, "Frame", new Vector3(0f, 0f, 0.005f), new Vector2(0.5f, 0.13f), UI.PanelStyle.Dark, 0.018f, 0);
                 _tag = UI.UiTheme.Text(_tagRoot, "Name", Vector3.zero, 0.9f, UI.TextKind.Body);
                 _tag.rectTransform.sizeDelta = new Vector2(2f, 0.3f);
                 _tag.sortingOrder = 2;
@@ -550,7 +569,7 @@ namespace Extinction.Online
             var manager = GameModeManager.Instance;
             var me = manager != null ? manager.LocalPlayer : null;
             if (me == null || me.Caught || ArmRip.HasLost(me, m.ripSide)) return;
-            ArmRip.Apply(me, m.ripSide, head != null ? head.position : me.Position);
+            ArmRip.Apply(me, m.ripSide, head != null ? head.position : me.Position, 0.6f, false); // the ripper spawned the part; its NetPart sets the exact stump
         }
 
         void CarryChanged(NetPlayerModel m, int egg)

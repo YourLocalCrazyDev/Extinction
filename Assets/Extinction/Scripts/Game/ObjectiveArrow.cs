@@ -57,7 +57,7 @@ namespace Extinction.Game
             _arrow.sprite = ArrowSprite();
             _arrow.sortingOrder = 101;
             if (UiTheme.SpriteMaterial != null) _arrow.sharedMaterial = UiTheme.SpriteMaterial;
-            _label = UiTheme.Text(transform, "Label", new Vector3(0f, -0.1f, 0f), 0.22f, TextKind.Body);
+            _label = UiTheme.Text(transform, "Label", new Vector3(0f, -0.1f, 0f), 0.27f, TextKind.Body); // >= UiTheme.ReadableSize(1.6 m)
             _label.gameObject.layer = 0;
             _label.rectTransform.sizeDelta = new Vector2(0.8f, 0.08f);
             _label.sortingOrder = 101;

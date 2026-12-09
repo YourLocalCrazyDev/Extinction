@@ -78,7 +78,7 @@ namespace Extinction.Game
                     int slot = Delivered;
                     egg.Deliver(home.position + Quaternion.Euler(0f, slot * 120f, 0f) * new Vector3(0.5f, 0.3f, 0f));
                     OnCarryChanged(p, false);
-                    Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", UiTheme.Sun, 1.5f, UiTheme.Icon.Egg);
+                    Hud.Show("EGG HOME!", $"{Delivered} / {eggs.Length}", UiTheme.Ember, 1.5f, UiTheme.Icon.Egg);
                     if (p.isLocal)
                     {
                         Economy.Seaweed.Award(Economy.Seaweed.EggReward, "egg delivered");
@@ -129,7 +129,7 @@ namespace Extinction.Game
             OnCarryChanged(who, true);
             if (who.isLocal)
             {
-                Hud.Show("GOT AN EGG!", "Bring it to the burrow", UiTheme.Aqua, 1.5f, UiTheme.Icon.Egg);
+                Hud.Show("GOT AN EGG!", "Bring it to the burrow", UiTheme.Phosphor, 1.5f, UiTheme.Icon.Egg);
                 Feedback.Pickup();
             }
         }
@@ -150,13 +150,13 @@ namespace Extinction.Game
                     float d = (p.Position - me.Position).sqrMagnitude;
                     if (d < best) { best = d; thief = p; }
                 }
-                return thief != null ? new ObjectiveInfo(thief.Position, "THIEF", UiTheme.Coral) : base.Objective(me);
+                return thief != null ? new ObjectiveInfo(thief.Position, "THIEF", UiTheme.Blood) : base.Objective(me);
             }
             var danger = BirdWarning(me, 5f);
             if (danger.HasValue) return danger;
-            if (me.Carrying != null && home != null) return new ObjectiveInfo(home.position, "BURROW", UiTheme.Sun);
+            if (me.Carrying != null && home != null) return new ObjectiveInfo(home.position, "BURROW", UiTheme.Ember);
             var egg = NearestFreeEgg(me.Position);
-            return egg != null ? new ObjectiveInfo(egg.transform.position, "EGG", UiTheme.Aqua) : (ObjectiveInfo?)null;
+            return egg != null ? new ObjectiveInfo(egg.transform.position, "EGG", UiTheme.Phosphor) : (ObjectiveInfo?)null;
         }
 
         public override void OnEggDropped(StealEgg egg, Participant who) => OnCarryChanged(who, false);

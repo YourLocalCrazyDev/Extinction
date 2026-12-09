@@ -2,6 +2,45 @@
 
 Every change to the game, newest first, in plain language.
 
+## 2026-12-09 (dismemberment, mouse arms, dark look, dark maps, sound, polish)
+
+Made on Nates-PC. Written and compile-checked outside Unity; not yet rebuilt or played in Unity (the
+maps, lobby and network prefabs need Build Everything).
+
+- **Precise dismemberment.** A limb is cut exactly where it was grabbed, anywhere from near the shoulder
+  to into the flipper. Both cut ends get a clean flat face: dark flesh with a bone-white core. The shoulder
+  keeps a stump. Catches still burst a turtle into head, shell, body and arms.
+- **Severed parts stay for the round** (up to 16; the oldest shrinks away), as physics props anyone can
+  grab, carry and throw. Online they're shared: everyone sees the same parts in the same places, and
+  whoever holds one moves it for everyone. After a rip, the bird keeps the limb in its hand (offline).
+- **Eating.** Hold a part to your mouth for a moment and it's gone: your head chomps three times, with a
+  wet crunch, a puff and a few drops of blood. Other players see and hear it.
+- **PC arms on the mouse.** Hold the left mouse button to reach with the left arm, the right button for
+  the right arm. The arm reaches along the crosshair and stops on whatever it touches. Touching a turtle
+  or a part grabs it, pulling away rips a limb (as the bird), letting go throws. The scroll wheel sets the
+  reach; scroll a held part back to your mouth to eat it. No more G (grab) or F (rip) keys, and the
+  special move is E only.
+- **VR works the same way:** hold grip and the first turtle or part your hand touches is grabbed. Each
+  hand holds its own thing.
+- **Dark, readable UI.** New palette: near-black, charcoal, bone and dried blood, with ember, moss and
+  blood-red for highlights. No more beach colours. Every panel is dark and every text is light, with a
+  thick black outline and at least 7:1 contrast. Small HUD text is bigger, so it reads in VR at 1.5 m.
+- **Darker maps.** The Jungle and the Dunes are now giant caverns under rock roofs with stalactites, and
+  the Tunnels are darker. Light comes only from flickering torches, lanterns hanging on ropes and glowing
+  mushrooms, with thick dark fog. The Beach (Escape the Island) stays open, at stormy dusk: a bruised sky,
+  a low red sun, rain, lightning and thunder. The lobby is the nest at night, ringed by torches.
+- **Landmarks:** a giant fossil ribcage (Jungle, Tunnels), a colossal fossil shell propped on rocks
+  (Dunes), and a leaning lighthouse with steps spiralling to a torch-lit top (Beach).
+- **More to climb and hide in:** climbable rock walls with holds and a ledge on top, thick roots hanging
+  from the roof to climb and swing on, rock hoods to crouch under, and tall fungus thickets.
+- **Sound.** Recordings are used when they're in the project (CC0 packs on the way, credited in
+  docs/AUDIO_CREDITS.md), with code-made sounds otherwise. Every world sound gets a slight random pitch
+  and a natural falloff. Caves (and the lobby) have reverb and echo. New sounds: chomp, thunder, and
+  turtle and bird voices.
+- **Polish.** Hit-stop on rips and chomps, screen shake on PC (a rumble in VR instead), turtles yelp
+  when grabbed, thrown or ripped, the bird cackles when it catches, dust where hands slap surfaces, and
+  every creature but you breathes while idle.
+
 ## 2026-12-07 (more fun, blood, grabbing, birds, gritty look)
 
 Made on Alfies_Dell.

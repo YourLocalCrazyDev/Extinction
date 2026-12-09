@@ -34,7 +34,7 @@ namespace Extinction.Lobby
                 _capRest = cap.localPosition;
             // Pixel-font label, a squashy bounce when pressed and a glow while pointed at.
             var label = GetComponentInChildren<TextMeshPro>(true);
-            if (label != null) UiTheme.Style(label, TextKind.Ink);
+            if (label != null) UiTheme.Style(label, TextKind.Label);
             _juice = gameObject.AddComponent<UiJuice>();
             _juice.target = cap;
             var capRenderer = cap != null ? cap.GetComponent<Renderer>() : null;
