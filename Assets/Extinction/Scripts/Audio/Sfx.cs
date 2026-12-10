@@ -13,7 +13,7 @@ namespace Extinction.Audio
     public static class Sfx
     {
         public const string Thud = "thud", Crunch = "crunch", Rip = "rip", Chomp = "chomp", Pop = "pop", Screech = "screech",
-            Horn = "horn", Beep = "beep", Click = "click", Wind = "wind", Whoosh = "whoosh", Grunt = "grunt", Cackle = "cackle";
+            Horn = "horn", Beep = "beep", Click = "click", Wind = "wind", Whoosh = "whoosh", Grunt = "grunt", Cackle = "cackle", Thunder = "thunder";
 
         const int Rate = 22050;
         static readonly Dictionary<string, AudioClip[]> Clips = new Dictionary<string, AudioClip[]>();
@@ -94,6 +94,11 @@ namespace Extinction.Audio
                 {
                     float lp = 0f;
                     return Make(name, 0.6f, t => { lp += (Noise() - lp) * 0.08f; return lp * 3f * Mathf.Sin(t / 0.6f * Mathf.PI); });
+                }
+                case Thunder:
+                {
+                    float lp = 0f; // a deep rumble that swells and rolls away
+                    return Make(name, 3.2f, t => { lp += (Noise() - lp) * 0.03f; return lp * 9f * Mathf.Min(1f, t * 3f) * Mathf.Exp(-t * 1.1f) * (0.8f + 0.2f * Mathf.Sin(t * 9f)); });
                 }
                 case Grunt: return Make(name, 0.25f, t => (2f * Mathf.Repeat((240f + 140f * Mathf.Sin(t / 0.25f * Mathf.PI)) * t, 1f) - 1f) * (0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 700f * t)) * 0.4f * Mathf.Min(1f, t * 60f) * Mathf.Min(1f, (0.25f - t) * 16f));
                 case Cackle: return Make(name, 0.55f, t => Noise() * (Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 36f * t)) * 0.5f + 0.5f) * (0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 7f * t)) * 0.8f * Mathf.Exp(-t * 2.8f));

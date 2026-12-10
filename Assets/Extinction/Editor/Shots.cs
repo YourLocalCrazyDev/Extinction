@@ -28,6 +28,7 @@ namespace Extinction.EditorTools
             {
                 Models();
                 Lobby();
+                Island();
             }
             finally
             {
@@ -109,6 +110,24 @@ namespace Extinction.EditorTools
             Shot("lobby_drop_shafts", new Vector3(3f, 1.6f, -2.8f), new Vector3(3f, 0f, 0.6f));
             Shot("lobby_egg_pile", new Vector3(2.5f, 1.4f, -0.5f), new Vector3(6.1f, 0.8f, -2.6f));
             Shot("lobby_looking_up_at_antenna", new Vector3(-2.5f, 0.6f, -1.5f), new Vector3(-3.6f, 6.5f, -1.5f), 75f);
+        }
+
+        /// <summary>The island: an overview, each zone, the landmarks, and from a turtle's eye height.</summary>
+        static void Island()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var island = IslandWorld.Build();
+            Vector3 G(float x, float z, float up) => IslandWorld.Ground(x, z, up);
+            Shot("island_overview_high", new Vector3(-5f, 75f, -70f), new Vector3(0f, 0f, 0f), 60f);
+            Shot("island_overview_from_the_sea", new Vector3(75f, 18f, -10f), new Vector3(0f, 2f, 0f), 60f);
+            Shot("island_jungle_floor", G(-30f, -12f, 0.8f), G(-38f, 0f, 2f), 75f);
+            Shot("island_jungle_canopy_and_vines", G(-36f, 8f, 0.8f), G(-36f, 14f, 8f), 75f);
+            Shot("island_camp_and_burrow", G(6f, 8f, 1.6f), island.HomeBurrow + Vector3.up, 70f);
+            Shot("island_nesting_grounds", G(-4f, 8f, 1.2f), G(-2f, 18f, 0.5f), 70f);
+            Shot("island_escape_path_start", G(12f, 3f, 0.9f), G(20f, -8f, 0.5f), 75f);
+            Shot("island_escape_gully", G(27f, -12f, 0.9f), G(30f, -4f, 0.6f), 75f);
+            Shot("island_beach_and_lighthouse", G(36f, 2f, 1.4f), G(47f, 22f, 6f), 70f);
+            Shot("island_cliff_skyline", G(-5f, -12f, 1f), G(-5f, 34f, 12f), 75f);
         }
 
         /// <summary>Renders one picture from a camera at a point looking at another point (1600x900).</summary>
