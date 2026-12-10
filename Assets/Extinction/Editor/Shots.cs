@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Extinction.Characters;
 using Extinction.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -25,6 +26,7 @@ namespace Extinction.EditorTools
             Directory.CreateDirectory(Folder);
             try
             {
+                Models();
                 Lobby();
             }
             finally
@@ -33,6 +35,62 @@ namespace Extinction.EditorTools
                 else EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
             Debug.Log("[Extinction] Screenshots saved to " + Folder);
+        }
+
+        /// <summary>A dark studio: a floor, a warm key light, a cold rim light and a dim fill.</summary>
+        static void Studio()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Atmosphere.Dark(40f);
+            new MeshBuilder().Paint(Look.Mud).Ground(-6f, 6f, -6f, 6f, 12, 12, (x, z) => 0f).Spawn("Floor", null, Look.Get(Look.Surface.Earth));
+            Light(new Vector3(1.5f, 2.6f, 2f), new Color(1f, 0.7f, 0.45f), 2.2f, 8f);
+            Light(new Vector3(-2f, 2.2f, -2f), new Color(0.5f, 0.6f, 0.9f), 1.4f, 7f);
+            Light(new Vector3(-1.5f, 1f, 2.5f), new Color(0.6f, 0.55f, 0.5f), 0.6f, 6f);
+        }
+
+        static void Light(Vector3 at, Color c, float intensity, float range)
+        {
+            var l = new GameObject("StudioLight").AddComponent<Light>();
+            l.type = LightType.Point;
+            l.transform.position = at;
+            l.color = c;
+            l.intensity = intensity;
+            l.range = range;
+        }
+
+        /// <summary>The turtle and the bird, all round, close up, every shell colour, and side by side for scale.</summary>
+        static void Models()
+        {
+            Studio();
+            var turtle = TurtleModel.Build(null, 0);
+            Vector3 t = new Vector3(0f, 0.55f, 0f);
+            Shot("turtle_front", t + new Vector3(0f, 0.15f, 2.2f), t, 40f);
+            Shot("turtle_three_quarter", t + new Vector3(1.6f, 0.4f, 1.6f), t, 40f);
+            Shot("turtle_side", t + new Vector3(2.2f, 0.1f, 0f), t, 40f);
+            Shot("turtle_back_shell", t + new Vector3(-0.6f, 0.9f, -2f), t, 40f);
+            Shot("turtle_face_closeup", new Vector3(0.25f, 0.9f, 0.75f), new Vector3(0f, 0.82f, 0f), 35f);
+            Object.DestroyImmediate(turtle.gameObject);
+            for (int c = 0; c < TurtleModel.ShellColors.Length; c++)
+            {
+                var one = TurtleModel.Build(null, c, c + 1);
+                one.transform.position = new Vector3((c - 2) * 1.0f, 0f, 0f);
+                TurtleModel.RestPose(one);
+            }
+            Shot("turtle_shell_colours", new Vector3(0f, 1.6f, 4.2f), new Vector3(0f, 0.5f, 0f), 50f);
+            foreach (var a in Object.FindObjectsByType<CreatureAvatar>(FindObjectsSortMode.None)) Object.DestroyImmediate(a.gameObject);
+
+            var bird = BirdModel.Build(null);
+            Vector3 b = new Vector3(0f, 1.2f, 0f);
+            Shot("bird_front", b + new Vector3(0f, 0.3f, 3.6f), b, 45f);
+            Shot("bird_three_quarter", b + new Vector3(2.6f, 0.5f, 2.6f), b, 45f);
+            Shot("bird_side_hunch", b + new Vector3(3.6f, 0.1f, 0f), b, 45f);
+            Shot("bird_back_hem", b + new Vector3(-1f, 0.2f, -3.4f), b, 45f);
+            Shot("bird_head_and_teeth", new Vector3(0.7f, 1.9f, 1.4f), new Vector3(0f, 1.78f, 0.35f), 35f);
+            Shot("bird_talon_hand", bird.rightHand.position + new Vector3(0.4f, 0.25f, 0.45f), bird.rightHand.position, 35f);
+            var buddy = TurtleModel.Build(null, 1);
+            buddy.transform.position = new Vector3(1.1f, 0f, 0.6f);
+            TurtleModel.RestPose(buddy);
+            Shot("bird_and_turtle_scale", new Vector3(0.6f, 1.3f, 4.8f), new Vector3(0.5f, 1f, 0f), 45f);
         }
 
         /// <summary>The lobby from the launch hole, the floor, above, and close to each corner of the drawing.</summary>

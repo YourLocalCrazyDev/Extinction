@@ -1,3 +1,4 @@
+using Extinction.Characters;
 using Extinction.Core;
 using Extinction.Movement;
 using UnityEngine;
@@ -39,6 +40,25 @@ namespace Extinction.Player
 
         /// <summary>A hand by side (0 left, 1 right).</summary>
         public ArmHand Hand(int side) => side == 0 ? LeftHand : RightHand;
+
+        /// <summary>The visible creature the player is (driven by the head and hands).</summary>
+        public CreatureAvatar Avatar { get; private set; }
+        public bool IsBird => Avatar != null && Avatar.isBird;
+
+        /// <summary>
+        /// Becomes a turtle (with a shell colour) or the bird: builds the new body, sizes the player to it
+        /// (turtle small, bird tall) and hides your own head and body from your eyes (shadows stay).
+        /// </summary>
+        public void SetCreature(bool bird, int shellColor = 0)
+        {
+            if (Avatar != null) Destroy(Avatar.gameObject);
+            Avatar = bird ? BirdModel.Build(null) : TurtleModel.Build(null, shellColor);
+            Avatar.headTarget = Eyes.transform;
+            Avatar.leftHandTarget = LeftHand.transform;
+            Avatar.rightHandTarget = RightHand.transform;
+            Avatar.SetLocal(true);
+            SetSize(bird ? 1.25f : 0.55f);
+        }
 
         /// <summary>How big the creature is compared with the real player (turtle small, bird tall).</summary>
         public float Size { get; private set; } = 1f;
@@ -102,7 +122,7 @@ namespace Extinction.Player
                 Pc = gameObject.AddComponent<PcControls>();
                 Pc.rig = this;
             }
-            SetSize(0.55f); // a turtle until told otherwise
+            SetCreature(false); // a turtle until the round says otherwise
             LeftHand.Target = LeftHand.transform.position = transform.position + Vector3.up * 0.4f;
             RightHand.Target = RightHand.transform.position = transform.position + Vector3.up * 0.4f;
         }
@@ -159,6 +179,10 @@ namespace Extinction.Player
             driver.rotationInput.action.Enable();
         }
 
-        void OnDestroy() { if (Local == this) Local = null; }
+        void OnDestroy()
+        {
+            if (Local == this) Local = null;
+            if (Avatar != null) Destroy(Avatar.gameObject);
+        }
     }
 }
