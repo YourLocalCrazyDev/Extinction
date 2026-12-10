@@ -99,6 +99,8 @@ namespace Extinction.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Atmosphere.Dark();
             var lobby = LobbyWorld.Build();
+            Extinction.Lobby.Terminal.Build(lobby.ComputerSpot);
+            Extinction.Lobby.Mannequin.Build(lobby.MannequinSpot).Rebuild();
             var spawn = lobby.Spawn.position;
             Shot("lobby_from_launch_hole", spawn + Vector3.up * 0.8f, new Vector3(2f, 0.5f, 0f));
             Shot("lobby_side_view_like_the_drawing", new Vector3(0.5f, 3.2f, 7.2f), new Vector3(0.5f, 2.5f, 0f), 75f);

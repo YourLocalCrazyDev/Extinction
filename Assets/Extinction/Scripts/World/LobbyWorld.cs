@@ -103,7 +103,6 @@ namespace Extinction.World
             mb.Spawn("DeskWood", g, Look.Get(Look.Surface.Bark), true);
             var pc = new MeshBuilder().Seed(9).Paint(Look.Ash);
             pc.At(new Vector3(0f, 0.86f, 0.05f)).Box(new Vector3(0.62f, 0.5f, 0.5f));                     // the old monitor
-            pc.At(new Vector3(0f, 0.63f, -0.2f)).Box(new Vector3(0.6f, 0.06f, 0.22f));                    // keyboard
             pc.Spawn("Computer", g, Look.Get(Look.Surface.Metal), true);
             ComputerSpot = new GameObject("ComputerScreen").transform;
             ComputerSpot.SetParent(g, false);

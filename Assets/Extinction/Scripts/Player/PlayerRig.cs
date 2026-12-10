@@ -97,6 +97,8 @@ namespace Extinction.Player
             Eyes.tag = "MainCamera";
             Eyes.nearClipPlane = 0.03f;
             Eyes.farClipPlane = 250f;
+            Eyes.clearFlags = CameraClearFlags.SolidColor;
+            Eyes.backgroundColor = RenderSettings.fogColor; // beyond the fog is just more dark
             head.gameObject.AddComponent<AudioListener>();
             LeftController = Child("Left Controller", TrackingSpace);
             RightController = Child("Right Controller", TrackingSpace);
@@ -137,6 +139,18 @@ namespace Extinction.Player
             TrackingSpace.localScale = Vector3.one * size;
             if (Pc != null) Pc.SetEyeHeight(1.45f * size);
             foreach (var h in new[] { LeftHand, RightHand }) if (h != null) h.radius = 0.12f * size;
+        }
+
+        /// <summary>
+        /// Lets the player move themselves, or not (falling down a drop shaft, being carried, cut-scenes).
+        /// Off: hands follow but never grip, and the PC keys don't walk.
+        /// </summary>
+        public void SetControl(bool on)
+        {
+            if (Arms != null) Arms.Pushing = on;
+            if (Pc != null) Pc.Walking = on;
+            LeftHand.CanPlant = on;
+            RightHand.CanPlant = on;
         }
 
         /// <summary>Puts the player somewhere at once (respawn, round start, leaving the lobby).</summary>
