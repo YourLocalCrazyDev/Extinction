@@ -2,6 +2,35 @@
 
 Every change to the game, newest first, in plain language.
 
+## 2026-12-10: rebuilt from scratch (branch rebuild/from-scratch)
+
+Bred asked for the whole game to be deleted and started again, more like the drawings. The old game is kept
+at tag `backup/old-game-2026-12-10` (and branch `backup/pre-one-island`). Everything below is new code and
+new models, written and compile-checked outside Unity; it hasn't been opened in Unity or played yet.
+
+- **Everything is made in code at runtime:** models, the lobby, the island, textures, sounds. One empty scene.
+  No rebuild step: change the code, press Play. A new shader (`Gritty`) gives one dark, banded, grimy look.
+- **Turtle** from the turnaround: big round head, no snout, side dot eyes, heavy brow, hard mouth, a shell of
+  separate plates, arms out with clawed flippers, no legs. Five shell colours.
+- **Bird** from the sketch: tall and hunched, a big heavy head, a long hooked beak with serrated teeth, pale
+  deep-set eyes, long thin arms with three-talon hands, a ragged feather hem instead of legs.
+- **Lobby** as drawn: a cosy bowl nest at night; launch hole high on the left wall that throws you out in an
+  arc; the computer on a desk with a huge antenna and signal rings; the mannequin; three drop shafts with
+  signs that you fall down (wind, fade) into the match; giant eggs piled in the right corner; the Shell Shop.
+- **One dense island** for every mode: dark jungle under a climbable canopy on the left, the camp and nests in
+  the middle, a winding escape path down a gully to the stormy beach and the lighthouse on the right.
+  Palm cliffs, cover every 10 m, crabs, gulls and hatchlings.
+- **Matches:** Purge (survive 3:00), Egg Steal (3 nests to the burrow), Escape (3 bulldog waves to the sea).
+  Random bird, 7 bots offline (PC BOT MODE: B / T / R choose your role).
+- **Hands do everything:** grab by touch (grip, or a mouse-button arm on PC), throw by swinging, the bird
+  rips an arm off exactly where it grabbed by pulling away, squeezes for a catch; eat severed parts by holding
+  them to your mouth. Parts stay for the round. Pixel blood (BLOOD key turns it off).
+- **Online (Normcore):** HOST / JOIN 4-digit rooms, up to 15 players, proximity voice, shared matches,
+  grabs, rips, parts and chomps.
+- **Shell Shop** with an About panel and a card grid; hats (top hat, cap, bucket hat, bone crown, skull
+  helm), neck and back items. Earned seaweed.
+- Cave reverb and echo, hand slaps, idle breathing, hit-stop on rips and chomps.
+
 ## 2026-12-09 (dismemberment, mouse arms, dark look, dark maps, sound, polish)
 
 Made on Nates-PC. Written and compile-checked outside Unity; not yet rebuilt or played in Unity (the
