@@ -60,7 +60,11 @@ namespace Extinction.Game
             return m;
         }
 
-        void OnDestroy() { if (Current == this) Current = null; }
+        void OnDestroy()
+        {
+            if (Current == this) Current = null;
+            Time.timeScale = 1f; // never leave the game frozen by a hit-stop
+        }
 
         // ================================================================== the round
 
@@ -75,6 +79,7 @@ namespace Extinction.Game
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
             surface.layerMask = GameInfo.SolidMask;
             surface.BuildNavMesh();
+            Audio.Places.Island(Island.transform, (IslandWorld.X0 + IslandWorld.JungleEdge) / 2f, 24f);
             yield return null;
 
             // ---- who's who
@@ -309,6 +314,15 @@ namespace Extinction.Game
             }
         }
 
+        /// <summary>A hit-stop: time all but stops for a few hundredths of a second, then snaps back.</summary>
+        public IEnumerator HitStop(float seconds)
+        {
+            if (Time.timeScale < 0.99f) yield break;
+            Time.timeScale = 0.03f;
+            yield return new WaitForSecondsRealtime(seconds);
+            Time.timeScale = 1f;
+        }
+
         /// <summary>
         /// An arm is ripped off at <paramref name="cut"/> (0 shoulder .. 1 hand): a stump stays, the rest flies off
         /// as a part. A local victim loses that hand. Both arms gone counts as caught.
@@ -329,6 +343,7 @@ namespace Extinction.Game
             Gore.Burst(shoulder, v, 16);
             Gore.SplatBelow(shoulder, 0.4f);
             Sfx.Play(Sfx.Rip, shoulder);
+            if (victim.isLocal || (ripper != null && ripper.isLocal)) StartCoroutine(HitStop(0.07f)); // the rip lands with weight
             Online?.ReportRip(victim, side, cut, ripper);
             if (victim.isLocal)
             {

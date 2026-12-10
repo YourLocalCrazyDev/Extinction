@@ -6,12 +6,13 @@ namespace Extinction.Lobby
 {
     /// <summary>
     /// The turtle mannequin on its little stand next to the computer: a still turtle wearing your shell
-    /// colour (and, once the shop is in, everything you've equipped). It slowly turns so you see all of it.
+    /// colour and everything you've equipped in the shop. It slowly turns so you see all of it.
     /// </summary>
     public class Mannequin : MonoBehaviour
     {
         CreatureAvatar _turtle;
         int _shown = -1;
+        string _outfit;
 
         public static Mannequin Build(Transform stand)
         {
@@ -23,7 +24,7 @@ namespace Extinction.Lobby
 
         void Update()
         {
-            if (_shown != Settings.ShellColor) Rebuild();
+            if (_shown != Settings.ShellColor || _outfit != Cosmetics.Outfit) Rebuild();
             transform.Rotate(0f, 12f * Time.deltaTime, 0f);
             if (_turtle != null) TurtleModel.RestPose(_turtle);
         }
@@ -35,10 +36,8 @@ namespace Extinction.Lobby
             _shown = Settings.ShellColor;
             _turtle = TurtleModel.Build(transform, _shown, 31);
             TurtleModel.RestPose(_turtle);
-            Cosmetics?.Invoke(_turtle);
+            _outfit = Cosmetics.Outfit;
+            Cosmetics.Dress(_turtle, _outfit); // everything you've equipped
         }
-
-        /// <summary>The shop plugs in here to dress the mannequin (shop milestone).</summary>
-        public static System.Action<CreatureAvatar> Cosmetics;
     }
 }

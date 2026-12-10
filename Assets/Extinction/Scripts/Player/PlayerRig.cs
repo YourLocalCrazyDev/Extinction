@@ -57,6 +57,7 @@ namespace Extinction.Player
             Avatar.leftHandTarget = LeftHand.transform;
             Avatar.rightHandTarget = RightHand.transform;
             Avatar.SetLocal(true);
+            if (!bird) Lobby.Cosmetics.Dress(Avatar, Lobby.Cosmetics.Outfit);
             SetSize(bird ? 1.25f : 0.55f);
         }
 
@@ -106,6 +107,7 @@ namespace Extinction.Player
             var hands = new GameObject("Player Hands").transform;
             LeftHand = MakeHand(hands, "Left Hand", XRNode.LeftHand);
             RightHand = MakeHand(hands, "Right Hand", XRNode.RightHand);
+            foreach (var h in new[] { LeftHand, RightHand }) h.Touched += Slap;
 
             if (IsVr)
             {
@@ -165,6 +167,34 @@ namespace Extinction.Player
                 h.Target = at + Vector3.up * 0.5f * Size;
                 h.Snap();
             }
+        }
+
+        float _nextSlap;
+
+        /// <summary>A hand meets something: a soft thud, a little dust, a tap in that controller.</summary>
+        void Slap(ArmHand hand, Vector3 at, Collider what)
+        {
+            if (Time.time < _nextSlap) return;
+            _nextSlap = Time.time + 0.1f; // running on your hands shouldn't spam it
+            Audio.Sfx.Play(Audio.Sfx.Thud, at, 0.35f);
+            if (what != null && what.GetComponentInParent<Game.Severed>() == null) Dust(at);
+            var dev = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(hand.node);
+            if (dev.isValid) dev.SendHapticImpulse(0u, 0.25f, 0.035f);
+        }
+
+        static void Dust(Vector3 at)
+        {
+            var go = new GameObject("Dust");
+            go.transform.position = at;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.2f; main.loop = false; main.startLifetime = 0.6f; main.startSpeed = 0.6f; main.startSize = 0.05f;
+            main.startColor = new Color(0.45f, 0.4f, 0.34f, 0.7f); main.gravityModifier = -0.05f;
+            var em = ps.emission; em.rateOverTime = 0f; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 6) });
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+            ps.Play();
+            Destroy(go, 1f);
         }
 
         static Transform Child(string name, Transform parent)

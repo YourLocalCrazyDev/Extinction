@@ -58,6 +58,19 @@ namespace Extinction.Characters
             Follow(leftHand, leftHandTarget, -1f);
             Follow(rightHand, rightHandTarget, 1f);
             Fit();
+            Breathe();
+        }
+
+        Vector3 _bodyScale;
+        float _breath = -1f;
+
+        /// <summary>Idle life for everyone but you: the body slowly swells and settles, each creature out of step.</summary>
+        void Breathe()
+        {
+            if (_local || body == null) return;
+            if (_breath < 0f) { _bodyScale = body.localScale; _breath = Random.value * 10f; }
+            float b = Mathf.Sin((Time.time + _breath) * 2f) * 0.02f;
+            body.localScale = new Vector3(_bodyScale.x * (1f + b * 0.6f), _bodyScale.y * (1f + b), _bodyScale.z * (1f + b * 0.6f));
         }
 
         /// <summary>A hand goes where its target is, pointing away from its shoulder.</summary>

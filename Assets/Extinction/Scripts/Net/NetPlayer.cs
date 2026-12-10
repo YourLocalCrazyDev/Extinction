@@ -34,6 +34,7 @@ namespace Extinction.Net
         [RealtimeProperty(19, true, true)] int _requestSeq;
         [RealtimeProperty(20, true, true)] bool _inMatch;     // playing the current round
         [RealtimeProperty(21, true, true)] bool _muted;
+        [RealtimeProperty(22, true, true)] string _outfit;    // what I'm wearing: "tophat,rag,"
     }
 
     /// <summary>
@@ -58,6 +59,7 @@ namespace Extinction.Net
 
         Transform _feet;
         int _builtRole = -1, _builtShell = -1;
+        string _builtOutfit;
         bool _ownsTransforms;
         readonly Dictionary<string, int> _seen = new Dictionary<string, int>();
 
@@ -108,6 +110,7 @@ namespace Extinction.Net
             if (!inMatch && model.caught) model.caught = false;
             if (!inMatch && model.armsLost != 0) model.armsLost = 0;
             if (model.muted != Settings.Muted) model.muted = Settings.Muted;
+            Set(Lobby.Cosmetics.Outfit, model.outfit, v => model.outfit = v);
             if (voice != null) voice.mute = Settings.Muted;
             Reactions();
         }
@@ -164,6 +167,7 @@ namespace Extinction.Net
         void UpdateRemote()
         {
             if (_builtRole != model.role || (_builtShell != model.shell && model.role == 0)) Rebuild();
+            if (_builtOutfit != model.outfit) { _builtOutfit = model.outfit; Lobby.Cosmetics.Dress(Creature.avatar, model.outfit); }
             var c = Creature;
             c.displayName = string.IsNullOrEmpty(model.name) ? "TURTLE" : model.name;
             c.enabled = model.inMatch; // only counted by the match while they're actually in it
@@ -198,6 +202,7 @@ namespace Extinction.Net
             a.rightHandTarget = rightHand;
             Creature.avatar = a;
             Creature.role = model.role == 1 ? Role.Bird : Role.Turtle;
+            _builtOutfit = null; // dress the new body
         }
     }
 }

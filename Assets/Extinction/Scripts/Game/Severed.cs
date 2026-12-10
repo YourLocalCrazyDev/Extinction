@@ -274,7 +274,11 @@ namespace Extinction.Game
                 var anim = Severed.Get<ChompHead>(eater.head.gameObject);
                 anim.Go();
             }
-            if (local) LocalAte?.Invoke();
+            if (local)
+            {
+                LocalAte?.Invoke();
+                if (Match.Current != null) Match.Current.StartCoroutine(Match.Current.HitStop(0.04f));
+            }
         }
     }
 

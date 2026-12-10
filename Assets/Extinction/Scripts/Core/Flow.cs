@@ -66,8 +66,12 @@ namespace Extinction.Core
             Atmosphere.Dark();
             var lobby = LobbyWorld.Build();
             CurrentWorld = lobby.gameObject;
+            Audio.Places.Lobby(lobby.transform);
             Lobby.Terminal.Build(lobby.ComputerSpot);
             Lobby.Mannequin.Build(lobby.MannequinSpot);
+            Lobby.ShopBoard.Build(lobby.transform, new Vector3(1.8f, 0f, -4.6f), 180f); // on the back wall between the shafts and the eggs, facing the nest
+            Lobby.Cosmetics.Changed -= DressMe;
+            Lobby.Cosmetics.Changed += DressMe;
             for (int i = 0; i < lobby.Shafts.Count; i++)
                 lobby.Shafts[i].gameObject.AddComponent<Lobby.DropShaft>().mode = (GameMode)i;
 
@@ -76,6 +80,13 @@ namespace Extinction.Core
             rig.Teleport(lobby.Spawn.position, lobby.Spawn.eulerAngles.y);
             rig.SetControl(true);
             StartCoroutine(Launch(rig, lobby.Spawn.rotation * Vector3.forward));
+        }
+
+        /// <summary>Your own turtle shows what you just put on.</summary>
+        static void DressMe()
+        {
+            var rig = PlayerRig.Local;
+            if (rig != null && !rig.IsBird) Lobby.Cosmetics.Dress(rig.Avatar, Lobby.Cosmetics.Outfit);
         }
 
         /// <summary>A moment in the dark hole, then out you fly: an arc down onto the nest floor.</summary>

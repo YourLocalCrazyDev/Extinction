@@ -102,6 +102,7 @@ namespace Extinction.EditorTools
             var lobby = LobbyWorld.Build();
             Extinction.Lobby.Terminal.Build(lobby.ComputerSpot);
             Extinction.Lobby.Mannequin.Build(lobby.MannequinSpot).Rebuild();
+            Extinction.Lobby.ShopBoard.Build(lobby.transform, new Vector3(1.8f, 0f, -4.6f), 180f);
             var spawn = lobby.Spawn.position;
             Shot("lobby_from_launch_hole", spawn + Vector3.up * 0.8f, new Vector3(2f, 0.5f, 0f));
             Shot("lobby_side_view_like_the_drawing", new Vector3(0.5f, 3.2f, 7.2f), new Vector3(0.5f, 2.5f, 0f), 75f);
@@ -109,6 +110,8 @@ namespace Extinction.EditorTools
             Shot("lobby_desk_and_antenna", new Vector3(-1.5f, 1.4f, -0.2f), lobby.ComputerSpot.position + Vector3.up * 1.2f, 70f);
             Shot("lobby_drop_shafts", new Vector3(3f, 1.6f, -2.8f), new Vector3(3f, 0f, 0.6f));
             Shot("lobby_egg_pile", new Vector3(2.5f, 1.4f, -0.5f), new Vector3(6.1f, 0.8f, -2.6f));
+            Shot("lobby_shell_shop", new Vector3(1.8f, 1.2f, -2.2f), new Vector3(1.8f, 1.1f, -4.6f), 70f);
+            Shot("lobby_shop_cards_closeup", new Vector3(2.3f, 1.3f, -3.4f), new Vector3(2.3f, 1.25f, -4.6f), 55f);
             Shot("lobby_looking_up_at_antenna", new Vector3(-2.5f, 0.6f, -1.5f), new Vector3(-3.6f, 6.5f, -1.5f), 75f);
         }
 
