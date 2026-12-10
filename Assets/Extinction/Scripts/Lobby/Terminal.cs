@@ -19,7 +19,9 @@ namespace Extinction.Lobby
     public class Terminal : MonoBehaviour
     {
         /// <summary>The online side plugs in here (multiplayer milestone): status line, and the room actions.</summary>
-        public static System.Func<string> OnlineStatus = () => PlayerRig.Local != null && !PlayerRig.Local.IsVr ? "BOT MODE  -  online is VR only" : "OFFLINE";
+        public static System.Func<string> OnlineStatus = () => PlayerRig.Local != null && !PlayerRig.Local.IsVr
+            ? $"BOT MODE  -  next: {(Settings.NextRoundBird == null ? "RANDOM" : Settings.NextRoundBird.Value ? "BIRD" : "TURTLE")} (B/T/R)"
+            : "OFFLINE";
         public static System.Action<string> Join, Host;
         public static System.Action Leave;
 

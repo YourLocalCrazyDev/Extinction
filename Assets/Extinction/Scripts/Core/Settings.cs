@@ -45,6 +45,9 @@ namespace Extinction.Core
             set { PlayerPrefs.SetInt("ext.blood", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        /// <summary>PC BOT MODE perk: the next round's role (B bird, T turtle, R random = null). Not saved.</summary>
+        public static bool? NextRoundBird;
+
         public static bool Muted
         {
             get => PlayerPrefs.GetInt("ext.muted", 0) == 1;

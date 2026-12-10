@@ -73,6 +73,13 @@ namespace Extinction.Player
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
             rig.Eyes.transform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
             if (kb != null && kb.spaceKey.wasPressedThisFrame) _jump = true;
+            // BOT MODE perk: pick your next role. B the bird, T a turtle, R random.
+            if (kb != null)
+            {
+                if (kb.bKey.wasPressedThisFrame) Core.Settings.NextRoundBird = true;
+                if (kb.tKey.wasPressedThisFrame) Core.Settings.NextRoundBird = false;
+                if (kb.rKey.wasPressedThisFrame) Core.Settings.NextRoundBird = null;
+            }
 
             // Arms: each button deploys its arm; letting go brings it back and resets its reach.
             for (int side = 0; side < 2; side++)

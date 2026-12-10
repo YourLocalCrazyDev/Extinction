@@ -68,13 +68,14 @@ namespace Extinction.Core
         }
 
         /// <summary>
-        /// Starts a match of a mode (the island and the modes come in later milestones; until then the drop
-        /// brings you back to the lobby).
+        /// Starts a match of a mode on the island (called at the bottom of a drop shaft, while the view is black).
+        /// The lobby is taken down; the match builds the island and brings you back here when the round ends.
         /// </summary>
         public void StartMode(GameMode mode)
         {
-            Debug.Log("[Extinction] Dropped into " + GameModes.Title(mode) + " (the island is the next milestone; back to the lobby for now).");
-            EnterLobby();
+            if (CurrentWorld != null) Destroy(CurrentWorld);
+            CurrentWorld = null;
+            Game.Match.Begin(mode);
         }
     }
 }
