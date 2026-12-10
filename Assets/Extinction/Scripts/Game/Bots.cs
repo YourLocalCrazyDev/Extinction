@@ -131,6 +131,7 @@ namespace Extinction.Game
             {
                 _prey = target;
                 _prey.Held = true;
+                _prey.HeldBy = me.avatar.rightHand;
                 _squeezeEnd = Time.time + 2f;
                 Sfx.Play(Sfx.Thud, target.Position + Vector3.up * 0.5f);
                 // Sometimes it tears an arm off first.
@@ -155,6 +156,7 @@ namespace Extinction.Game
                 var p = _prey;
                 _prey = null;
                 p.Held = false;
+                p.HeldBy = null;
                 match.Catch(p, me);
                 _restUntil = Time.time + 3f;
             }

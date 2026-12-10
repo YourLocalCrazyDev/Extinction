@@ -50,7 +50,7 @@ namespace Extinction.Lobby
             }
             _dropping = false;
             Flow.Instance.Busy = false;
-            Flow.Instance.StartMode(mode);
+            Flow.Instance.Drop(mode);
         }
     }
 }

@@ -92,8 +92,12 @@ namespace Extinction.Game
             }
         }
 
-        /// <summary>A whole part of a creature (head, body with shell, an arm with its hand), copied in world space.</summary>
-        public static Slicer.Piece Whole(CreatureAvatar a, PartKind kind)
+        /// <summary>
+        /// A whole part of a creature (head, body with shell, an arm with its hand), copied in world space.
+        /// <paramref name="evenIfBurst"/>: also when the creature itself is already hidden (another machine's burst
+        /// got here first); ripped-off arms (hidden on their own) still don't count.
+        /// </summary>
+        public static Slicer.Piece Whole(CreatureAvatar a, PartKind kind, bool evenIfBurst = false)
         {
             var p = new Slicer.Piece();
             IEnumerable<Transform> parts = kind switch
@@ -104,8 +108,8 @@ namespace Extinction.Game
                 _ => new[] { a.rightArm, a.rightHand },
             };
             foreach (var t in parts)
-                if (t != null && t.gameObject.activeInHierarchy)
-                    foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) p.Append(Slicer.Bake(r));
+                if (t != null && (evenIfBurst ? t.gameObject.activeSelf : t.gameObject.activeInHierarchy))
+                    foreach (var r in t.GetComponentsInChildren<MeshRenderer>(evenIfBurst)) p.Append(Slicer.Bake(r));
             return p.Empty ? null : p;
         }
 

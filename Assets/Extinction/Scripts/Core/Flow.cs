@@ -32,8 +32,28 @@ namespace Extinction.Core
 
         void Start()
         {
-            Atmosphere.Dark();
+#if NORMCORE
+            Net.NetService.StartIfPossible(); // online rooms, when there's a headset and an app key
+#endif
             EnterLobby();
+        }
+
+        /// <summary>
+        /// At the bottom of a drop shaft. In an online room this asks the host to start that mode for everyone
+        /// (you're back in the lobby until it does); offline it starts a match with bots straight away.
+        /// </summary>
+        public void Drop(GameMode mode)
+        {
+#if NORMCORE
+            if (Net.NetService.Instance != null && Net.NetService.Instance.RequestMode(mode))
+            {
+                EnterLobby();
+                UI.Hud.Show("STARTING " + GameModes.Title(mode), "for the whole room", World.Look.Ember, 2.5f);
+                return;
+            }
+#endif
+            Game.Match.Online = null;
+            StartMode(mode);
         }
 
         /// <summary>True during a drop or a scene change: nothing else should start one.</summary>

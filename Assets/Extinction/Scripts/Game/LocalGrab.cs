@@ -69,19 +69,14 @@ namespace Extinction.Game
         }
 
         /// <summary>
-        /// Held by the bird bot: you dangle from its talons (no struggling free) until it lets go or squeezes.
-        /// (Online, other players' grabs are handled by the network side the same way.)
+        /// Held (by the bird bot's talons, or by another player's hand online): you dangle from that hand, no
+        /// struggling free, until they let go, throw you, rip you or squeeze you.
         /// </summary>
         void HangIfHeld(Creature me)
         {
             rig.SetControl(!me.Held);
-            if (!me.Held) return;
-            Creature holder = null;
-            float best = 9f;
-            foreach (var c in Creature.All)
-                if (c.role == Role.Bird && c.isBot && c.avatar != null && (c.Position - me.Position).sqrMagnitude < best) { best = (c.Position - me.Position).sqrMagnitude; holder = c; }
-            if (holder == null) return;
-            rig.Body.position = holder.avatar.rightHand.position - Vector3.up * 0.7f * rig.Size;
+            if (!me.Held || me.HeldBy == null) return;
+            rig.Body.position = me.HeldBy.position - Vector3.up * 0.7f * rig.Size;
             rig.Body.linearVelocity = Vector3.zero;
         }
 
@@ -146,6 +141,7 @@ namespace Extinction.Game
             h.offset = best.transform.position - p;
             _holds[side] = h;
             best.Held = true;
+            if (!best.isBot && !best.isLocal) Match.Online?.ReportGrab(best, side);
             Sfx.Play(Sfx.Thud, p, 0.8f, 0.85f);
             Sfx.Play(Sfx.Grunt, best.Position + Vector3.up * 0.8f, 0.7f, 1.2f);
             Rumble(side, 0.5f);
@@ -192,6 +188,7 @@ namespace Extinction.Game
             {
                 var victim = h.who;
                 victim.Held = false;
+                if (!victim.isBot && !victim.isLocal) Match.Online?.ReportRelease(victim, Vector3.zero);
                 _holds[side] = null;
                 _again[side] = Time.time + 0.4f;
                 match.Rip(victim, h.armSide, h.cut, me, p - h.grabbedAt);
@@ -205,6 +202,7 @@ namespace Extinction.Game
             {
                 var victim = h.who;
                 victim.Held = false;
+                if (!victim.isBot && !victim.isLocal) Match.Online?.ReportRelease(victim, Vector3.zero);
                 _holds[side] = null;
                 match.Catch(victim, me);
                 Rumble(side, 1f);
@@ -222,6 +220,7 @@ namespace Extinction.Game
             if (h.who == null) return;
             h.who.Held = false;
             if (h.who.isBot && v.magnitude > 1.5f) Thrown.Launch(h.who, v);
+            if (!h.who.isBot && !h.who.isLocal) Match.Online?.ReportRelease(h.who, v);
             if (v.magnitude > 2f) Sfx.Play(Sfx.Grunt, h.who.Position + Vector3.up * 0.6f, 0.8f, 1.4f);
         }
 

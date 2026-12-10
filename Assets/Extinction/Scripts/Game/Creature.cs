@@ -31,6 +31,8 @@ namespace Extinction.Game
         public StealEgg Carrying { get; set; }
         /// <summary>Held by someone right now (no struggling free).</summary>
         public bool Held { get; set; }
+        /// <summary>The hand holding it (the bird bot's talons, another player's synced hand), when known.</summary>
+        public Transform HeldBy { get; set; }
         /// <summary>Can't be caught until then (a turtle's shell tuck).</summary>
         public float ProtectedUntil { get; set; }
 

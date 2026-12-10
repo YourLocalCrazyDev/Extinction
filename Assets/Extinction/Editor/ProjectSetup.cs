@@ -38,6 +38,9 @@ namespace Extinction.EditorTools
                 EditorSceneManager.SaveScene(scene, MainScene);
                 Debug.Log("[Extinction] Created " + MainScene + " (empty: the game builds itself in code).");
             }
+#if NORMCORE
+            if (!NetPrefabs.Present) NetPrefabs.Build(); // the network prefabs Normcore spawns by name
+#endif
             var scenes = EditorBuildSettings.scenes;
             if (scenes.Length != 1 || scenes[0].path != MainScene)
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScene, true) };

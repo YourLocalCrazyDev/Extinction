@@ -348,5 +348,9 @@ namespace Extinction.Game
         bool MakesPartsFor(Creature victim, Creature actor);
         void ReportCatch(Creature victim, Creature catcher);
         void ReportRip(Creature victim, int side, float cut, Creature ripper);
+        /// <summary>I grabbed another player with this hand (they hang from it on their own machine).</summary>
+        void ReportGrab(Creature target, int hand);
+        /// <summary>I let go of the player I held, with this throw velocity (zero: just dropped).</summary>
+        void ReportRelease(Creature target, Vector3 velocity);
     }
 }
